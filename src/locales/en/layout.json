@@ -32,10 +32,58 @@
         "refreshProbe": "Re-test latency",
         "noActiveNode": "No active node"
       },
+      "aiSidebar": {
+        "ariaLabel": "AI navigation",
+        "newConversation": "New chat",
+        "deleteConversation": "Delete conversation {{title}}",
+        "emptyList": "No conversations"
+      },
       "aiPage": {
         "title": "AI",
+        "deleteCurrent": "Delete chat",
         "emptyTitle": "AI Workspace Ready",
-        "emptyDescription": "No AI module is configured yet. Future AI features can be mounted here."
+        "emptyDescription": "No AI module is configured yet. Future AI features can be mounted here.",
+        "subAgentPanelTitle": "Sub-agents",
+        "subAgentPanelEmpty": "No sub-agents yet",
+        "subAgentPanelExpand": "Expand sub-agents window",
+        "subAgentPanelCollapse": "Collapse sub-agents window",
+        "composerPlaceholder": "Type a message (Enter to send, Shift+Enter for newline)",
+        "send": "Send",
+        "projectFolder": "Project folder",
+        "providerSelect": "Provider",
+        "modelInput": "Model",
+        "temperature": "temperature",
+        "thinkingEffort": "thinking effort"
+      },
+      "aiSettingsPage": {
+        "title": "AI&API Settings",
+        "endpointSection": "Endpoint",
+        "networkSection": "Network & Security",
+        "provider": "Protocol",
+        "providerCustom": "Custom",
+        "baseUrl": "Base URL",
+        "model": "Default model",
+        "modelPlaceholder": "e.g. gpt-5",
+        "routeThroughProxy": "Route through Clash proxy",
+        "streamResponse": "Stream responses",
+        "secretNote": "Configure API keys and OAuth tokens in server or runtime environment variables; secrets are not stored in this UI.",
+        "providerCatalogTitle": "AI LLM Provider Directory",
+        "providerCatalogHint": "Click a provider to fill the active config above (selected: {{id}})",
+        "categoryFilter": "Filter category",
+        "searchProviders": "Search id / URL / notes"
+      },
+      "dshExtensionPage": {
+        "title": "DSH-extension",
+        "generalSection": "Extension",
+        "statusSection": "Status",
+        "enableExtension": "Enable DSH-extension",
+        "autoSync": "Auto-sync bridge settings",
+        "bridgeHost": "Local bridge host",
+        "bridgePort": "Local bridge port",
+        "statusEnabled": "Extension configuration is enabled and waiting for an external bridge.",
+        "statusDisabled": "DSH-extension is currently disabled. Turn on the switch to prepare bridge settings.",
+        "description": "Browser or external extensions cannot expose raw OS sockets directly; connect via a local SOCKS5/HTTP bridge port for proxy chaining.",
+        "openProxyChain": "Open Proxy Chain"
       },
       "appSettingsPage": {
         "title": "Settings"

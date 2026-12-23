@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { BaseErrorBoundary } from '@/components/base'
+import { AiSidebar } from '@/components/layout/ai-sidebar'
 import { LayoutSidebar } from '@/components/layout/layout-sidebar'
 import { NoticeManager } from '@/components/layout/notice-manager'
 import { PrimarySidebar } from '@/components/layout/primary-sidebar'
@@ -12,6 +13,7 @@ import { ProxyStatusBar } from '@/components/layout/proxy-status-bar'
 import { ServiceMigrationDialog } from '@/components/layout/service-migration-dialog'
 import { SysproxyPrivilegeDialog } from '@/components/layout/sysproxy-privilege-dialog'
 import { WindowResizeHandles } from '@/components/layout/window-controller'
+import { AiWorkspaceProvider } from '@/hooks/use-ai-workspace'
 import { useI18n } from '@/hooks/use-i18n'
 import { useVerge } from '@/hooks/use-verge'
 import { useWindowDecorations } from '@/hooks/use-window'
@@ -92,10 +94,13 @@ const Layout = () => {
 
   const activeSection = resolvePrimarySection(location.pathname)
   const lastProxyPathRef = useRef<string>(PRIMARY_ROUTES.proxy)
+  const lastAiPathRef = useRef<string>(PRIMARY_ROUTES.ai)
 
   useEffect(() => {
     if (activeSection === 'proxy') {
       lastProxyPathRef.current = location.pathname
+    } else if (activeSection === 'ai') {
+      lastAiPathRef.current = location.pathname
     }
   }, [activeSection, location.pathname])
 
@@ -104,7 +109,9 @@ const Layout = () => {
       const targetPath =
         section === 'proxy'
           ? lastProxyPathRef.current
-          : PRIMARY_ROUTES[section]
+          : section === 'ai'
+            ? lastAiPathRef.current
+            : PRIMARY_ROUTES[section]
       Promise.resolve(navigate(targetPath)).catch(console.error)
     },
     [navigate],
@@ -155,65 +162,68 @@ const Layout = () => {
 
   return (
     <ThemeProvider theme={theme}>
-      <NoticeManager position={verge?.notice_position} />
-      <ServiceMigrationDialog />
-      <SysproxyPrivilegeDialog />
-      <Paper
-        square
-        elevation={0}
-        className={`${OS} layout${navCollapsed ? ' layout--nav-collapsed' : ''}`}
-        style={{
-          borderTopLeftRadius: '0px',
-          borderTopRightRadius: '0px',
-        }}
-        onContextMenu={(e) => {
-          if (
-            OS === 'windows' &&
-            !['input', 'textarea'].includes(
-              e.currentTarget.tagName.toLowerCase(),
-            ) &&
-            !e.currentTarget.isContentEditable
-          ) {
-            e.preventDefault()
-          }
-        }}
-        sx={[
-          ({ palette }) => ({ bgcolor: palette.background.paper }),
-          OS === 'linux'
-            ? {
-                borderRadius: '8px',
-                width: '100vw',
-                height: '100vh',
-              }
-            : {},
-        ]}
-      >
-        {decorated === false && <WindowResizeHandles />}
+      <AiWorkspaceProvider>
+        <NoticeManager position={verge?.notice_position} />
+        <ServiceMigrationDialog />
+        <SysproxyPrivilegeDialog />
+        <Paper
+          square
+          elevation={0}
+          className={`${OS} layout${navCollapsed ? ' layout--nav-collapsed' : ''}`}
+          style={{
+            borderTopLeftRadius: '0px',
+            borderTopRightRadius: '0px',
+          }}
+          onContextMenu={(e) => {
+            if (
+              OS === 'windows' &&
+              !['input', 'textarea'].includes(
+                e.currentTarget.tagName.toLowerCase(),
+              ) &&
+              !e.currentTarget.isContentEditable
+            ) {
+              e.preventDefault()
+            }
+          }}
+          sx={[
+            ({ palette }) => ({ bgcolor: palette.background.paper }),
+            OS === 'linux'
+              ? {
+                  borderRadius: '8px',
+                  width: '100vw',
+                  height: '100vh',
+                }
+              : {},
+          ]}
+        >
+          {decorated === false && <WindowResizeHandles />}
 
-        <ProxyStatusBar showWindowControls={decorated === false} />
+          <ProxyStatusBar showWindowControls={decorated === false} />
 
-        <div className="layout-content">
-          <PrimarySidebar
-            isDark={isDark}
-            activeSection={activeSection}
-            onSelectSection={handleSelectSection}
-          />
+          <div className="layout-content">
+            <PrimarySidebar
+              isDark={isDark}
+              activeSection={activeSection}
+              onSelectSection={handleSelectSection}
+            />
 
-          <div className="layout-content__main">
-            {activeSection === 'proxy' && (
-              <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
-            )}
+            <div className="layout-content__main">
+              {activeSection === 'proxy' && (
+                <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
+              )}
+              {activeSection === 'ai' && <AiSidebar />}
 
-            <div className="layout-content__right">
-              <div className="the-content">
-                <BaseErrorBoundary>
-                  <Outlet />
-                </BaseErrorBoundary>
+              <div className="layout-content__right">
+                <div className="the-content">
+                  <BaseErrorBoundary>
+                    <Outlet />
+                  </BaseErrorBoundary>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Paper>
+        </Paper>
+      </AiWorkspaceProvider>
     </ThemeProvider>
   )
 }

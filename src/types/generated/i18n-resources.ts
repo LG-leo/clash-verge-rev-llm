@@ -236,11 +236,57 @@ export interface TranslationResources {
       components: {
         navigation: {
           aiPage: {
+            composerPlaceholder: string
+            deleteCurrent: string
             emptyDescription: string
             emptyTitle: string
+            modelInput: string
+            projectFolder: string
+            providerSelect: string
+            send: string
+            subAgentPanelEmpty: string
+            subAgentPanelTitle: string
+            temperature: string
+            thinkingEffort: string
             title: string
           }
+          aiSettingsPage: {
+            baseUrl: string
+            categoryFilter: string
+            endpointSection: string
+            model: string
+            modelPlaceholder: string
+            networkSection: string
+            provider: string
+            providerCatalogHint: string
+            providerCatalogTitle: string
+            providerCustom: string
+            routeThroughProxy: string
+            searchProviders: string
+            secretNote: string
+            streamResponse: string
+            title: string
+          }
+          aiSidebar: {
+            ariaLabel: string
+            deleteConversation: string
+            emptyList: string
+            newConversation: string
+          }
           appSettingsPage: {
+            title: string
+          }
+          dshExtensionPage: {
+            autoSync: string
+            bridgeHost: string
+            bridgePort: string
+            description: string
+            enableExtension: string
+            generalSection: string
+            openProxyChain: string
+            statusDisabled: string
+            statusEnabled: string
+            statusSection: string
             title: string
           }
           menu: {

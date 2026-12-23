@@ -32,10 +32,58 @@
         "refreshProbe": "重新检测延迟",
         "noActiveNode": "未选择节点"
       },
+      "aiSidebar": {
+        "ariaLabel": "AI 导航",
+        "newConversation": "新建对话",
+        "deleteConversation": "删除对话 {{title}}",
+        "emptyList": "暂无对话"
+      },
       "aiPage": {
         "title": "AI",
+        "deleteCurrent": "删除当前对话",
         "emptyTitle": "AI 工作区已就绪",
-        "emptyDescription": "当前尚未配置 AI 功能模块，后续任务可直接在此页面接入。"
+        "emptyDescription": "当前尚未配置 AI 功能模块，后续任务可直接在此页面接入。",
+        "subAgentPanelTitle": "Sub-agent 窗口",
+        "subAgentPanelEmpty": "当前暂无子代理",
+        "subAgentPanelExpand": "展开 Sub-agent 窗口",
+        "subAgentPanelCollapse": "收起 Sub-agent 窗口",
+        "composerPlaceholder": "输入消息（Enter 发送，Shift+Enter 换行）",
+        "send": "发送",
+        "projectFolder": "项目文件夹",
+        "providerSelect": "厂商接口",
+        "modelInput": "模型",
+        "temperature": "temperature",
+        "thinkingEffort": "thinking effort"
+      },
+      "aiSettingsPage": {
+        "title": "AI&API设置",
+        "endpointSection": "接口配置",
+        "networkSection": "网络与安全",
+        "provider": "接口协议",
+        "providerCustom": "自定义",
+        "baseUrl": "API 地址",
+        "model": "默认模型",
+        "modelPlaceholder": "例如 gpt-5",
+        "routeThroughProxy": "通过 Clash 代理转发",
+        "streamResponse": "流式输出",
+        "secretNote": "API 密钥与 OAuth token 需在服务端或运行环境变量中配置，前端页面不直接保存敏感密钥。",
+        "providerCatalogTitle": "AI LLM 接口目录",
+        "providerCatalogHint": "点击任意厂商自动填充上方配置（当前选中：{{id}}）",
+        "categoryFilter": "筛选厂商类别",
+        "searchProviders": "搜索 id / URL / 备注"
+      },
+      "dshExtensionPage": {
+        "title": "DSH-extension",
+        "generalSection": "扩展设置",
+        "statusSection": "运行状态",
+        "enableExtension": "启用 DSH-extension",
+        "autoSync": "自动同步桥接参数",
+        "bridgeHost": "本地桥接地址",
+        "bridgePort": "本地桥接端口",
+        "statusEnabled": "已启用扩展配置，等待外部桥接服务连接。",
+        "statusDisabled": "当前未启用 DSH-extension，打开左侧开关后可调整连接参数。",
+        "description": "浏览器或外部扩展无法直接暴露系统底层套接字，如需接入代理链，请使用本地 SOCKS5/HTTP 桥接端口。",
+        "openProxyChain": "前往链式代理设置"
       },
       "appSettingsPage": {
         "title": "设置"

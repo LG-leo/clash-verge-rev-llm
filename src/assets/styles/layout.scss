@@ -195,6 +195,40 @@
           padding: 0 16px;
         }
       }
+
+      &.ai-sidebar {
+        padding: 0;
+
+        .ai-sidebar__header {
+          flex: 0 0 58px;
+          height: 58px;
+          padding: 0 10px 0 14px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          box-sizing: border-box;
+          border-bottom: 1px solid var(--divider-color);
+        }
+
+        .ai-sidebar__list {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          padding: 6px 0;
+          scrollbar-width: none;
+
+          &::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+          }
+        }
+
+        .ai-sidebar__footer {
+          flex: 0 0 auto;
+          padding: 6px 0 8px;
+          border-top: 1px solid var(--divider-color);
+        }
+      }
     }
 
     &__right {
@@ -306,6 +340,84 @@
           .MuiListItemText-primary {
             font-size: 13px !important;
             white-space: nowrap;
+          }
+        }
+
+        &.ai-sidebar {
+          flex: 0 0 44px !important;
+          height: 44px;
+          padding: 0 4px;
+          gap: 4px;
+
+          .ai-sidebar__header {
+            flex: 0 0 auto;
+            height: 44px;
+            padding: 0 2px;
+            border-bottom: none;
+
+            > span {
+              display: none;
+            }
+          }
+
+          .ai-sidebar__list {
+            display: flex;
+            align-items: center;
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+          }
+
+          .ai-sidebar__items {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 4px;
+          }
+
+          .ai-sidebar__item {
+            width: auto;
+            flex: 0 0 auto;
+            padding: 0;
+          }
+
+          .ai-sidebar__empty {
+            padding: 0 6px;
+            white-space: nowrap;
+          }
+
+          .ai-sidebar__delete {
+            opacity: 0.72;
+          }
+
+          .ai-sidebar__footer {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            padding: 0 0 0 4px;
+            border-top: none;
+            border-left: 1px solid var(--divider-color);
+            gap: 2px;
+
+            .MuiListItem-root {
+              width: auto;
+              flex: 0 0 auto;
+              padding: 0;
+            }
+
+            .MuiListItemButton-root {
+              padding: 0 6px;
+            }
+
+            .MuiListItemIcon-root {
+              min-width: 18px;
+            }
+
+            .MuiListItemText-primary {
+              font-size: 12px;
+            }
           }
         }
       }
