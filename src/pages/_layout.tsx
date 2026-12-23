@@ -1,18 +1,17 @@
 import { Paper, ThemeProvider } from '@mui/material'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import { useCallback, useEffect, useMemo } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { BaseErrorBoundary } from '@/components/base'
 import { LayoutSidebar } from '@/components/layout/layout-sidebar'
 import { NoticeManager } from '@/components/layout/notice-manager'
+import { PrimarySidebar } from '@/components/layout/primary-sidebar'
+import { ProxyStatusBar } from '@/components/layout/proxy-status-bar'
 import { ServiceMigrationDialog } from '@/components/layout/service-migration-dialog'
 import { SysproxyPrivilegeDialog } from '@/components/layout/sysproxy-privilege-dialog'
-import {
-  WindowControls,
-  WindowResizeHandles,
-} from '@/components/layout/window-controller'
+import { WindowResizeHandles } from '@/components/layout/window-controller'
 import { useI18n } from '@/hooks/use-i18n'
 import { useVerge } from '@/hooks/use-verge'
 import { useWindowDecorations } from '@/hooks/use-window'
@@ -20,6 +19,11 @@ import { useEventBus } from '@/services/bus'
 import { handleNoticeMessage } from '@/services/notice-handlers'
 import { useThemeMode } from '@/services/states'
 import getSystem from '@/utils/get-system'
+import {
+  PRIMARY_ROUTES,
+  resolvePrimarySection,
+  type PrimarySection,
+} from '@/utils/network-probe'
 
 import {
   useCustomTheme,
@@ -82,21 +86,28 @@ const Layout = () => {
   const navCollapsed = verge?.collapse_navbar ?? false
   const { switchLanguage } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
   const themeReady = useMemo(() => Boolean(theme), [theme])
   const { decorated } = useWindowDecorations()
 
-  const customTitlebar = useMemo(
-    () =>
-      decorated === false ? (
-        <div className="the_titlebar">
-          <div
-            className="the_titlebar-drag-region"
-            data-tauri-drag-region="true"
-          />
-          <WindowControls />
-        </div>
-      ) : null,
-    [decorated],
+  const activeSection = resolvePrimarySection(location.pathname)
+  const lastProxyPathRef = useRef<string>(PRIMARY_ROUTES.proxy)
+
+  useEffect(() => {
+    if (activeSection === 'proxy') {
+      lastProxyPathRef.current = location.pathname
+    }
+  }, [activeSection, location.pathname])
+
+  const handleSelectSection = useCallback(
+    (section: PrimarySection) => {
+      const targetPath =
+        section === 'proxy'
+          ? lastProxyPathRef.current
+          : PRIMARY_ROUTES[section]
+      Promise.resolve(navigate(targetPath)).catch(console.error)
+    },
+    [navigate],
   )
 
   useLoadingOverlay(themeReady)
@@ -179,17 +190,26 @@ const Layout = () => {
       >
         {decorated === false && <WindowResizeHandles />}
 
-        {customTitlebar}
+        <ProxyStatusBar showWindowControls={decorated === false} />
 
         <div className="layout-content">
-          <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
+          <PrimarySidebar
+            isDark={isDark}
+            activeSection={activeSection}
+            onSelectSection={handleSelectSection}
+          />
 
-          <div className="layout-content__right">
-            <div className="the-bar"></div>
-            <div className="the-content">
-              <BaseErrorBoundary>
-                <Outlet />
-              </BaseErrorBoundary>
+          <div className="layout-content__main">
+            {activeSection === 'proxy' && (
+              <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
+            )}
+
+            <div className="layout-content__right">
+              <div className="the-content">
+                <BaseErrorBoundary>
+                  <Outlet />
+                </BaseErrorBoundary>
+              </div>
             </div>
           </div>
         </div>

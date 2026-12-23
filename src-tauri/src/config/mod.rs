@@ -1,3 +1,4 @@
+pub(crate) mod browser_extension;
 mod clash;
 #[allow(clippy::module_inception)]
 mod config;

@@ -10,6 +10,7 @@ import {
   ArrowDownward,
   Delete as DeleteIcon,
   DragIndicator,
+  ExtensionRounded,
   Link,
   LinkOff,
   WarningRounded,
@@ -33,6 +34,11 @@ import { useTranslation } from 'react-i18next'
 import { TooltipIcon } from '@/components/base'
 import type { ChainAction } from '@/services/bindings'
 import type { ProxyNodeView } from '@/types/proxy-view'
+import {
+  enforceTerminalPlacement,
+  isBrowserExtensionNode,
+  type BrowserExtensionSettings,
+} from '@/utils/browser-extension-chain'
 
 const chainPointerSensor = PointerSensor.configure({
   activationConstraints: () => undefined,
@@ -51,6 +57,9 @@ interface ProxyChainProps {
   changed: boolean
   unavailable: boolean
   onExitChainMode: () => void
+  browserExtension?: BrowserExtensionSettings | null
+  onOpenBrowserExtension?: () => void
+  onAppendBrowserExtension?: () => void
 }
 
 interface ProxyChainItemProps {
@@ -59,6 +68,7 @@ interface ProxyChainItemProps {
   index: number
   isFirst: boolean
   isLast: boolean
+  isBrowserExit?: boolean
   options: string[]
   onReplace: (name: string) => void
   onRemove: () => void
@@ -89,6 +99,7 @@ const ChainCard = ({
   index,
   isFirst,
   isLast,
+  isBrowserExit,
   isDragging,
   isDropping,
   handleRef,
@@ -99,17 +110,21 @@ const ChainCard = ({
 
   const [query, setQuery] = useState<string | null>(null)
   const delay = node?.history.at(-1)?.delay
-  const roleLabel = isFirst
-    ? t('proxies.page.chain.entryNode')
-    : isLast
-      ? t('proxies.page.chain.exitNode')
-      : undefined
+  const roleLabel = isBrowserExit
+    ? t('proxies.page.chain.browserExitNode')
+    : isFirst
+      ? t('proxies.page.chain.entryNode')
+      : isLast
+        ? t('proxies.page.chain.exitNode')
+        : undefined
 
-  const roleColor = isFirst
-    ? theme.palette.success.main
-    : isLast
-      ? theme.palette.warning.main
-      : undefined
+  const roleColor = isBrowserExit
+    ? theme.palette.info.main
+    : isFirst
+      ? theme.palette.success.main
+      : isLast
+        ? theme.palette.warning.main
+        : undefined
 
   return (
     <Box
@@ -292,6 +307,9 @@ export const ProxyChain = ({
   saved,
   unavailable,
   onExitChainMode,
+  browserExtension,
+  onOpenBrowserExtension,
+  onAppendBrowserExtension,
 }: ProxyChainProps) => {
   const theme = useTheme()
   const { t } = useTranslation()
@@ -300,16 +318,28 @@ export const ProxyChain = ({
   const replacements = Array.from(candidates.keys()).filter(
     (name) => !nodes.includes(name),
   )
+  const browserExitEnabled = !!browserExtension?.enabled
+  const browserExitIncluded =
+    browserExitEnabled && nodes.includes(browserExtension.name)
   const handleDragEnd = ({ operation, canceled }: DragEndEvent) => {
     const { source, target } = operation
     if (canceled || !target || !isSortable(source)) return
     const { index, initialIndex } = source.sortable
-    if (index !== initialIndex)
-      onUpdateChain(arrayMove(nodes, initialIndex, index))
+    if (index !== initialIndex) {
+      onUpdateChain(
+        enforceTerminalPlacement(
+          arrayMove(nodes, initialIndex, index),
+          browserExtension,
+        ),
+      )
+    }
   }
   const replace = (index: number, name: string) => {
     if (nodes[index] === name) return
-    const next = nodes.map((item, i) => (i === index ? name : item))
+    const next = enforceTerminalPlacement(
+      nodes.map((item, i) => (i === index ? name : item)),
+      browserExtension,
+    )
     if (connected && !changed && next.every((node) => candidates.has(node))) {
       onApply({ connect: next })
     } else {
@@ -413,7 +443,7 @@ export const ProxyChain = ({
         severity={
           unavailable ? 'error' : nodes.length === 1 ? 'warning' : 'info'
         }
-        sx={{ mb: 2 }}
+        sx={{ mb: 1.5 }}
       >
         {unavailable
           ? t('proxies.page.chain.unavailable')
@@ -421,6 +451,58 @@ export const ProxyChain = ({
             ? t('proxies.page.chain.minimumNodesHint')
             : t('proxies.page.chain.instruction')}
       </Alert>
+
+      {onOpenBrowserExtension && (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            mb: 1.5,
+            p: 1,
+            borderRadius: 1,
+            border: '1px solid',
+            borderColor: browserExitEnabled ? 'info.main' : 'divider',
+            bgcolor: 'action.hover',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+            <ExtensionRounded
+              fontSize="small"
+              color={browserExitEnabled ? 'info' : 'action'}
+            />
+            <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>
+              {browserExitEnabled
+                ? `${browserExtension.name} (${browserExtension.protocol.toUpperCase()} ${browserExtension.server}:${browserExtension.port})`
+                : t('proxies.page.chain.configureBrowserExtension')}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+            {browserExitEnabled && !browserExitIncluded && onAppendBrowserExtension && (
+              <Button
+                size="small"
+                variant="contained"
+                color="info"
+                onClick={onAppendBrowserExtension}
+                disabled={pending}
+                sx={{ py: 0.25, px: 1, fontSize: 12 }}
+              >
+                {t('proxies.page.chain.appendBrowserExtension')}
+              </Button>
+            )}
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={onOpenBrowserExtension}
+              disabled={pending}
+              sx={{ py: 0.25, px: 1, fontSize: 12 }}
+            >
+              {t('layout.components.navigation.primary.settings')}
+            </Button>
+          </Box>
+        </Box>
+      )}
 
       <Box inert={pending} sx={{ flex: 1, overflow: 'auto' }}>
         {nodes.length === 0 ? (
@@ -451,6 +533,7 @@ export const ProxyChain = ({
                   index={index}
                   isFirst={index === 0}
                   isLast={index === nodes.length - 1 && nodes.length > 1}
+                  isBrowserExit={isBrowserExtensionNode(name, browserExtension)}
                   options={[name, ...replacements]}
                   onReplace={(value) => replace(index, value)}
                   onRemove={() =>

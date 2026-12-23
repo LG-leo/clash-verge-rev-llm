@@ -1,4 +1,4 @@
-use crate::config::PrfItem;
+use crate::config::{PrfItem, browser_extension::BrowserExtensionSettings};
 use clash_verge_profile::ProxyChain;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::HashMap;
@@ -9,7 +9,22 @@ fn names(nodes: &[Value]) -> impl Iterator<Item = &str> {
     nodes.iter().filter_map(|node| node.get("name")?.as_str())
 }
 
-fn build_chain(chain: &ProxyChain, originals: &HashMap<&str, &Value>) -> Option<Vec<Value>> {
+fn build_chain(
+    chain: &ProxyChain,
+    originals: &HashMap<&str, &Value>,
+    browser_extension: Option<&BrowserExtensionSettings>,
+) -> Option<Vec<Value>> {
+    if let Some(settings) = browser_extension
+        && settings.enabled
+        && settings.terminal_only
+    {
+        let ext_name = settings.effective_name();
+        if let Some(index) = chain.nodes.iter().position(|node| node.as_str() == ext_name)
+            && index + 1 != chain.nodes.len()
+        {
+            return None;
+        }
+    }
     let (entry, hops) = chain.nodes.split_first()?;
     originals.get(entry.as_str())?;
     let mut previous = entry.to_string();
@@ -64,7 +79,11 @@ pub(super) fn isolate_generated(proxies: &[Value], groups: &mut Vec<Value>, patt
     }
 }
 
-pub(super) fn apply(config: &mut Mapping, profile: &PrfItem) {
+pub(super) fn apply(
+    config: &mut Mapping,
+    profile: &PrfItem,
+    browser_extension: Option<&BrowserExtensionSettings>,
+) {
     if profile.proxy_chains.is_empty() {
         return;
     }
@@ -99,7 +118,7 @@ pub(super) fn apply(config: &mut Mapping, profile: &PrfItem) {
         if group.get("type").and_then(Value::as_str) != Some("select") {
             group.insert("type".into(), "select".into());
         }
-        if let Some(copies) = build_chain(chain, &originals) {
+        if let Some(copies) = build_chain(chain, &originals, browser_extension) {
             generated.extend(copies);
         } else {
             // Keep a selected but incomplete chain on a rejecting adapter, never the bare exit.

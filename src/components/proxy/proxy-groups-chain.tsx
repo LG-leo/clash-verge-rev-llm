@@ -20,6 +20,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useVerge } from '@/hooks/use-verge'
 import { useProxiesData } from '@/providers/app-data-context'
 import type {
   ChainAction,
@@ -36,9 +37,15 @@ import {
   type ProxyNodeView,
   type ResolvedProxyMember,
 } from '@/types/proxy-view'
+import {
+  buildBrowserExtensionChainPreview,
+  enforceTerminalPlacement,
+  type BrowserExtensionSettings,
+} from '@/utils/browser-extension-chain'
 
 import { ScrollTopButton } from '../layout/scroll-top-button'
 
+import { BrowserExtensionDialog } from './browser-extension-dialog'
 import { ProxyChain } from './proxy-chain'
 import { ProxyRender } from './proxy-render'
 import type { HeadState } from './use-head-state'
@@ -320,6 +327,8 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
     onScrollToTop,
   } = props
   const { proxyView } = useProxiesData()
+  const { verge, patchVerge } = useVerge()
+  const browserExtension = verge?.browser_extension ?? null
   const { onDragEnd: onHeaderDragEnd } = useProxyGroupHeaderLayout()
 
   const draftKey = chainDraftKey(profileUid, activeSelectedGroup, saved)
@@ -332,6 +341,7 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
     }
   })
   const [pending, setPending] = useState(false)
+  const [browserExtDialogOpen, setBrowserExtDialogOpen] = useState(false)
   const candidates = useMemo(() => {
     const result = new Map<string, ProxyNodeView>()
     for (const item of renderList) {
@@ -340,8 +350,25 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
         if (member.kind === 'node') result.set(member.node.name, member.node)
       }
     }
+    if (browserExtension?.enabled && !result.has(browserExtension.name)) {
+      result.set(browserExtension.name, {
+        recordId: `browser-extension:${browserExtension.name}`,
+        name: browserExtension.name,
+        type:
+          browserExtension.protocol === 'socks5'
+            ? 'Socks5 (Browser Exit)'
+            : 'HTTP (Browser Exit)',
+        udp: browserExtension.protocol === 'socks5' && browserExtension.udp,
+        xudp: false,
+        tfo: false,
+        mptcp: false,
+        smux: false,
+        history: [],
+        source: { kind: 'core', proxyName: browserExtension.name },
+      })
+    }
     return result
-  }, [renderList])
+  }, [browserExtension, renderList])
   const group =
     mode === 'global'
       ? proxyView?.global
@@ -361,11 +388,30 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
       selected?.kind === 'node' &&
       !hasDialerChain(proxyView, selected.node, nodes))
 
-  const edit = (next: string[]) => {
+  const edit = (next: string[], settingsOverride?: BrowserExtensionSettings | null) => {
     if (pending) return
-    setNodes(next)
-    if (matchesSaved(next)) localStorage.removeItem(draftKey)
-    else localStorage.setItem(draftKey, JSON.stringify(next))
+    const normalized = enforceTerminalPlacement(
+      next,
+      settingsOverride ?? browserExtension,
+    )
+    setNodes(normalized)
+    if (matchesSaved(normalized)) localStorage.removeItem(draftKey)
+    else localStorage.setItem(draftKey, JSON.stringify(normalized))
+  }
+
+  const handleSaveBrowserExtension = async (
+    settings: BrowserExtensionSettings,
+    appendToChain: boolean,
+  ) => {
+    await patchVerge({ browser_extension: settings })
+    if (settings.enabled && appendToChain) {
+      edit(buildBrowserExtensionChainPreview(settings, nodes), settings)
+    } else if (!settings.enabled && browserExtension?.name) {
+      edit(
+        nodes.filter((name) => name !== browserExtension.name),
+        settings,
+      )
+    }
   }
   const apply = async (action: ChainAction) => {
     if (pending) return
@@ -474,9 +520,23 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
             changed={!unchanged}
             unavailable={unavailable}
             onExitChainMode={onExitChainMode}
+            browserExtension={browserExtension}
+            onOpenBrowserExtension={() => setBrowserExtDialogOpen(true)}
+            onAppendBrowserExtension={() => {
+              if (!browserExtension?.enabled) return
+              edit(buildBrowserExtensionChainPreview(browserExtension, nodes))
+            }}
           />
         </Box>
       </Box>
+
+      <BrowserExtensionDialog
+        open={browserExtDialogOpen}
+        initialSettings={browserExtension}
+        previousHopName={nodes.filter((n) => n !== browserExtension?.name).at(-1)}
+        onClose={() => setBrowserExtDialogOpen(false)}
+        onSave={handleSaveBrowserExtension}
+      />
 
       <Snackbar
         open={duplicateWarning}

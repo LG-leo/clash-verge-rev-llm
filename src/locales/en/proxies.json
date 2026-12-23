@@ -84,7 +84,38 @@
       "unavailable": "Chain unavailable. Replace the missing nodes.",
       "duplicateNode": "Proxy node already exists in chain",
       "entryNode": "Entry",
-      "exitNode": "Exit"
+      "exitNode": "Exit",
+      "browserExitNode": "Browser Exit",
+      "configureBrowserExtension": "Browser Extension Exit",
+      "appendBrowserExtension": "Use as Exit Hop",
+      "browserExtensionPinned": "Pinned as terminal hop"
+    },
+    "browserExtension": {
+      "title": "Browser VPN Extension Exit Hop",
+      "description": "Inject a browser VPN extension's local proxy bridge into the Mihomo core so it can serve as the terminal hop of a proxy chain via dialer-proxy.",
+      "sandboxNote": "Browser extensions run inside a sandbox and do not expose raw OS sockets directly. A local SOCKS5 or HTTP bridge listener is required for the core to chain traffic into the extension.",
+      "enable": "Enable browser extension exit node",
+      "name": "Node name",
+      "protocol": "Bridge protocol",
+      "server": "Bridge host",
+      "port": "Bridge port",
+      "username": "Username (optional)",
+      "password": "Password (optional)",
+      "udp": "Enable UDP (SOCKS5)",
+      "tls": "Enable TLS",
+      "terminalOnly": "Terminal exit hop only",
+      "terminalOnlyHint": "When enabled, this outbound stays isolated from auto-select groups and can only occupy the last hop of a chain.",
+      "appendAfterSave": "Save and append as the current chain exit",
+      "yamlPreview": "Mihomo outbound preview",
+      "copyYaml": "Copy YAML",
+      "copied": "Outbound YAML copied",
+      "errors": {
+        "emptyName": "Node name cannot be empty",
+        "reservedPrefix": "Node name cannot use the reserved chain prefix",
+        "reservedName": "Node name conflicts with a built-in policy",
+        "invalidServer": "Enter a valid hostname or IP without a URL scheme",
+        "invalidPort": "Port must be between 1 and 65535"
+      }
     },
     "messages": {
       "directMode": "Direct Mode"

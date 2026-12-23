@@ -92,13 +92,32 @@ async fn connect(group: &str, nodes: &[String], live: &Proxy, previous: Option<S
         .and_then(|config| config.get("proxies"))
         .and_then(|nodes| nodes.as_sequence())
         .context("No proxy nodes")?;
-    for node in nodes {
+    let browser_extension = Config::verge()
+        .await
+        .latest_arc()
+        .browser_extension
+        .clone()
+        .filter(|settings| settings.enabled);
+    let browser_ext_name = browser_extension
+        .as_ref()
+        .map(|settings| settings.effective_name().to_owned());
+    let browser_ext_terminal_only = browser_extension
+        .as_ref()
+        .is_some_and(|settings| settings.terminal_only);
+    for (index, node) in nodes.iter().enumerate() {
+        let is_browser_ext = browser_ext_name.as_deref() == Some(node.as_str());
+        if is_browser_ext && browser_ext_terminal_only {
+            ensure!(
+                index + 1 == nodes.len(),
+                "Browser extension node must be the terminal hop"
+            );
+        }
+        let in_group = members.iter().any(|member| member == node.as_str());
+        let in_runtime = proxies
+            .iter()
+            .any(|p| p.get("name").and_then(|n| n.as_str()) == Some(node.as_str()));
         ensure!(
-            !node.starts_with(PREFIX)
-                && members.iter().any(|member| member == node.as_str())
-                && proxies
-                    .iter()
-                    .any(|p| p.get("name").and_then(|n| n.as_str()) == Some(node.as_str())),
+            !node.starts_with(PREFIX) && (in_group || is_browser_ext) && in_runtime,
             UnavailableChainNode(node.clone())
         );
     }

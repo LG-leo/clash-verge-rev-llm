@@ -84,7 +84,38 @@
       "unavailable": "代理链不可用，请替换缺失的节点。",
       "duplicateNode": "该节点已在链式代理表中",
       "entryNode": "入口",
-      "exitNode": "出口"
+      "exitNode": "出口",
+      "browserExitNode": "浏览器出口",
+      "configureBrowserExtension": "浏览器扩展出口",
+      "appendBrowserExtension": "设为末端出口",
+      "browserExtensionPinned": "已固定在末端"
+    },
+    "browserExtension": {
+      "title": "浏览器 VPN 扩展末端出口",
+      "description": "将浏览器 VPN 扩展的本地代理桥接端口注入 Mihomo 内核，并作为链式代理的末端出口节点（dialer-proxy）。",
+      "sandboxNote": "浏览器扩展运行在沙箱内，无法直接向系统暴露原始端口；需配合本地 SOCKS5/HTTP 桥接监听端口，内核才能把流量链式转发至该扩展出口。",
+      "enable": "启用浏览器扩展出口节点",
+      "name": "节点名称",
+      "protocol": "桥接协议",
+      "server": "桥接地址",
+      "port": "桥接端口",
+      "username": "用户名（可选）",
+      "password": "密码（可选）",
+      "udp": "启用 UDP（SOCKS5）",
+      "tls": "启用 TLS",
+      "terminalOnly": "仅允许作为链式代理末端出口",
+      "terminalOnlyHint": "开启后，该节点将被隔离在自动测速组之外，且只能放在链式代理的最后一跳。",
+      "appendAfterSave": "保存并追加到当前代理链末端",
+      "yamlPreview": "Mihomo 出站配置预览",
+      "copyYaml": "复制配置",
+      "copied": "已复制出站配置",
+      "errors": {
+        "emptyName": "节点名称不能为空",
+        "reservedPrefix": "节点名称不能使用代理链保留前缀",
+        "reservedName": "节点名称与内置策略名冲突",
+        "invalidServer": "请输入有效的主机名或 IP（不含协议前缀）",
+        "invalidPort": "端口范围必须为 1–65535"
+      }
     },
     "messages": {
       "directMode": "直连模式"

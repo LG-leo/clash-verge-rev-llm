@@ -18,6 +18,27 @@
         "lock": "Lock menu order",
         "collapseNavBar": "Collapse navigation bar",
         "expandNavBar": "Expand navigation bar"
+      },
+      "primary": {
+        "ariaLabel": "Primary navigation",
+        "ai": "AI",
+        "proxy": "Proxy",
+        "settings": "Settings"
+      },
+      "secondaryAriaLabel": "Proxy navigation",
+      "statusBar": {
+        "ping": "Current ping",
+        "packetLoss": "PL",
+        "refreshProbe": "Re-test latency",
+        "noActiveNode": "No active node"
+      },
+      "aiPage": {
+        "title": "AI",
+        "emptyTitle": "AI Workspace Ready",
+        "emptyDescription": "No AI module is configured yet. Future AI features can be mounted here."
+      },
+      "appSettingsPage": {
+        "title": "Settings"
       }
     },
     "serviceMigration": {

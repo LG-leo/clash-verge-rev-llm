@@ -85,6 +85,7 @@ verge_registry! {
     tun_tray_icon => [TrayIcon];
     enable_tun_mode => Tun;
     tailscale => [ClashConfig];
+    browser_extension => [ClashConfig];
     enable_auto_launch => [Autostart];
     enable_silent_start => NoEffect;
     enable_system_proxy => [SystemProxy, TrayMenu, TrayTooltip, TrayIcon];

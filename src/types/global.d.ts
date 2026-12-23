@@ -740,10 +740,14 @@ interface IProxyConfig
     | 'sudoku'
 }
 
+type IBrowserExtensionSettings =
+  import('@/utils/browser-extension-chain').BrowserExtensionSettings
+
 type IVergeConfig = Omit<
   Partial<import('@/services/bindings').IVerge_Serialize>,
   'theme_setting'
 > & {
+  browser_extension?: IBrowserExtensionSettings | null
   theme_setting?:
     | (import('@/services/bindings').IVergeTheme & {
         background_image?: string

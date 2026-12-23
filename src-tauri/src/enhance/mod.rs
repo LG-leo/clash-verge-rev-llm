@@ -1,3 +1,4 @@
+mod browser_extension;
 mod chain;
 pub(crate) mod proxy_chain;
 mod tailscale;
@@ -26,6 +27,7 @@ struct ConfigValues {
     render: RenderSettings,
     dns_settings: ProfileDnsSettings,
     tailscale: Option<crate::config::tailscale::TailscaleSettings>,
+    browser_extension: Option<crate::config::browser_extension::BrowserExtensionSettings>,
 }
 
 async fn load_optional_item(item: Option<&PrfItem>) -> Option<Arc<ChainItem>> {
@@ -53,6 +55,7 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
     let enable_external_controller = enable_external_controller.unwrap_or(false);
     let dns_settings = verge_arc.dns_settings_for(profile_uid);
     let tailscale = verge_arc.tailscale.clone().filter(|settings| settings.enabled);
+    let browser_extension = verge_arc.browser_extension.clone().filter(|settings| settings.enabled);
 
     let (enable_tun, enable_builtin, socks_enabled, http_enabled) = (
         enable_tun_mode.unwrap_or(false),
@@ -85,6 +88,7 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
         },
         dns_settings,
         tailscale,
+        browser_extension,
     }
 }
 
@@ -205,8 +209,11 @@ pub async fn render_runtime_config(
         clash_verge_profile_script::execute,
     )
     .await;
+    if let Some(browser_extension) = &settings.browser_extension {
+        browser_extension::apply(&mut config, browser_extension)?;
+    }
     if let Ok(item) = profiles.get_item(profile_uid) {
-        proxy_chain::apply(&mut config, item);
+        proxy_chain::apply(&mut config, item, settings.browser_extension.as_ref());
     }
     if let Some(network) = settings.tailscale {
         tailscale::apply(&mut config, &network, prepend_end)?;

@@ -235,6 +235,14 @@ export interface TranslationResources {
     layout: {
       components: {
         navigation: {
+          aiPage: {
+            emptyDescription: string
+            emptyTitle: string
+            title: string
+          }
+          appSettingsPage: {
+            title: string
+          }
           menu: {
             collapseNavBar: string
             expandNavBar: string
@@ -242,6 +250,19 @@ export interface TranslationResources {
             reorderMode: string
             restoreDefaultOrder: string
             unlock: string
+          }
+          primary: {
+            ai: string
+            ariaLabel: string
+            proxy: string
+            settings: string
+          }
+          secondaryAriaLabel: string
+          statusBar: {
+            noActiveNode: string
+            packetLoss: string
+            ping: string
+            refreshProbe: string
           }
           tabs: {
             connections: string
@@ -563,8 +584,39 @@ export interface TranslationResources {
           disconnect: string
           toggleChain: string
         }
+        browserExtension: {
+          appendAfterSave: string
+          copied: string
+          copyYaml: string
+          description: string
+          enable: string
+          errors: {
+            emptyName: string
+            invalidPort: string
+            invalidServer: string
+            reservedName: string
+            reservedPrefix: string
+          }
+          name: string
+          password: string
+          port: string
+          protocol: string
+          sandboxNote: string
+          server: string
+          terminalOnly: string
+          terminalOnlyHint: string
+          title: string
+          tls: string
+          udp: string
+          username: string
+          yamlPreview: string
+        }
         chain: {
+          appendBrowserExtension: string
+          browserExitNode: string
+          browserExtensionPinned: string
           clearUnused: string
+          configureBrowserExtension: string
           confirmClear: string
           confirmEnable: string
           disconnectAll: string

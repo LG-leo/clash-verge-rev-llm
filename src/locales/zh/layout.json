@@ -18,6 +18,27 @@
         "lock": "锁定菜单排序",
         "collapseNavBar": "收起导航栏",
         "expandNavBar": "展开导航栏"
+      },
+      "primary": {
+        "ariaLabel": "主导航",
+        "ai": "AI",
+        "proxy": "代理",
+        "settings": "设置"
+      },
+      "secondaryAriaLabel": "代理导航",
+      "statusBar": {
+        "ping": "当前ping",
+        "packetLoss": "PL",
+        "refreshProbe": "重新检测延迟",
+        "noActiveNode": "未选择节点"
+      },
+      "aiPage": {
+        "title": "AI",
+        "emptyTitle": "AI 工作区已就绪",
+        "emptyDescription": "当前尚未配置 AI 功能模块，后续任务可直接在此页面接入。"
+      },
+      "appSettingsPage": {
+        "title": "设置"
       }
     },
     "serviceMigration": {
