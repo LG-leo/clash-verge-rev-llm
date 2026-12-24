@@ -658,3 +658,53 @@ export const getThinkingEffortSegmentTheme = (
   }
 }
 
+export interface ThinkingEffortSliderMetrics {
+  readonly role: 'lowest' | 'middle' | 'highest'
+  readonly ratio: number
+  readonly percent: number
+  readonly thumbHex: string
+  readonly fillGradient: string
+}
+
+export const getThinkingEffortSliderMetrics = (
+  index: number,
+  total: number,
+): ThinkingEffortSliderMetrics => {
+  const safeTotal = Math.max(1, Math.floor(total))
+  const safeIndex = Math.min(safeTotal - 1, Math.max(0, Math.floor(index)))
+  const ratio = safeTotal <= 1 ? 1 : safeIndex / (safeTotal - 1)
+  const percent = Math.round(ratio * 1000) / 10
+  const thumbHex = interpolateSpectrumHex(ratio)
+
+  if (safeTotal === 1 || safeIndex === safeTotal - 1) {
+    return {
+      role: 'highest',
+      ratio: 1,
+      percent: 100,
+      thumbHex: '#9333ea',
+      fillGradient:
+        'linear-gradient(90deg, #2563eb 0%, #5b4be7 32%, #7c3aed 58%, #a855f7 78%, #7e22ce 90%, #9333ea 100%)',
+    }
+  }
+
+  if (safeIndex === 0) {
+    return {
+      role: 'lowest',
+      ratio: 0,
+      percent: 0,
+      thumbHex: '#2563eb',
+      fillGradient: 'linear-gradient(90deg, #2563eb 0%, #3b82f6 100%)',
+    }
+  }
+
+  const midHex = interpolateSpectrumHex(ratio * 0.55)
+  return {
+    role: 'middle',
+    ratio,
+    percent,
+    thumbHex,
+    fillGradient: `linear-gradient(90deg, #2563eb 0%, ${midHex} 55%, ${thumbHex} 100%)`,
+  }
+}
+
+

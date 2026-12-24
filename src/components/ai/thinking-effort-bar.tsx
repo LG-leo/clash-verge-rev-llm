@@ -1,9 +1,9 @@
-import { alpha, Box, ButtonBase, Tooltip, Typography } from '@mui/material'
+import { alpha, Box, Tooltip, Typography } from '@mui/material'
 
 import {
   findAiProviderById,
   getThinkingEffortOptions,
-  getThinkingEffortSegmentTheme,
+  getThinkingEffortSliderMetrics,
 } from '@/utils/ai-providers'
 
 interface ThinkingEffortBarProps {
@@ -13,11 +13,14 @@ interface ThinkingEffortBarProps {
   ariaLabel: string
 }
 
+const THUMB_WIDTH = 12
+const BAR_HEIGHT = 18
+
 const GOLD_SPECKS = [
-  { top: 2.5, left: 3.5, size: 1.5, delay: '0s' },
-  { top: 3, right: 4, size: 2, delay: '0.6s' },
-  { bottom: 2.5, left: 6.5, size: 1.5, delay: '1.1s' },
-  { bottom: 3, right: 3, size: 1.5, delay: '1.6s' },
+  { right: '5%', top: 3, size: 1.5, delay: '0s' },
+  { right: '12%', bottom: 3, size: 2, delay: '0.55s' },
+  { right: '20%', top: 4, size: 1.5, delay: '1.1s' },
+  { right: '28%', bottom: 3.5, size: 1.5, delay: '1.65s' },
 ] as const
 
 export const ThinkingEffortBar = ({
@@ -32,179 +35,243 @@ export const ThinkingEffortBar = ({
     0,
     options.findIndex((option) => option.value === value),
   )
+  const currentOption = options[activeIndex] ?? options[0]
+  const metrics = getThinkingEffortSliderMetrics(activeIndex, options.length)
+  const isHighest = metrics.role === 'highest'
 
   return (
-    <Tooltip title={`${ariaLabel} · ${provider.id} (${value})`}>
+    <Tooltip title={`${ariaLabel} · ${provider.id} (${currentOption.label})`}>
       <Box
-        role="radiogroup"
-        aria-label={ariaLabel}
-        sx={({ palette: { mode, divider, text } }) => ({
-          display: 'inline-grid',
-          gridAutoFlow: 'column',
-          gridAutoColumns: 'minmax(0, 1fr)',
+        sx={({ palette: { mode, primary, divider, text } }) => ({
+          display: 'inline-flex',
           alignItems: 'center',
-          width: 210,
+          width: 268,
           height: 28,
-          p: '3px',
+          px: 0.75,
+          gap: 0.875,
           borderRadius: 1.5,
           border: `1px solid ${divider}`,
           bgcolor:
             mode === 'light'
-              ? alpha(text.primary, 0.04)
-              : alpha('#ffffff', 0.06),
-          gap: '2px',
+              ? alpha(text.primary, 0.03)
+              : alpha('#ffffff', 0.05),
           flexShrink: 0,
+          '&:focus-within': {
+            borderColor: primary.main,
+          },
         })}
       >
-        {options.map((option, index) => {
-          const selected = option.value === value
-          const filled = index <= activeIndex
-          const theme = getThinkingEffortSegmentTheme(index, options.length)
-          const isHighest = theme.role === 'highest'
-
-          return (
-            <ButtonBase
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(option.value)}
-              sx={({ palette: { mode, text } }) => {
-                const isLight = mode === 'light'
-                const activeBg = isHighest
-                  ? 'linear-gradient(110deg, #6d28d9 0%, #8b3dff 26%, #a855f7 50%, #7e22ce 74%, #6d28d9 100%)'
-                  : `linear-gradient(90deg, ${theme.startHex} 0%, ${theme.midHex} 50%, ${theme.endHex} 100%)`
-
-                const filledOpacityStart = isLight ? 0.24 : 0.34
-                const filledOpacityEnd = isLight ? 0.3 : 0.4
-                const restingOpacityStart = isHighest
-                  ? isLight
-                    ? 0.14
-                    : 0.22
-                  : isLight
-                    ? 0.08
-                    : 0.14
-                const restingOpacityEnd = isHighest
-                  ? isLight
-                    ? 0.2
-                    : 0.3
-                  : isLight
-                    ? 0.1
-                    : 0.18
-
-                const trailBg = isHighest
-                  ? `linear-gradient(110deg, ${alpha('#6d28d9', filled ? filledOpacityStart : restingOpacityStart)} 0%, ${alpha('#9333ea', filled ? filledOpacityEnd : restingOpacityEnd)} 36%, ${alpha('#a855f7', filled ? filledOpacityEnd : restingOpacityEnd)} 52%, ${alpha('#7e22ce', filled ? filledOpacityStart : restingOpacityStart)} 78%, ${alpha('#6d28d9', filled ? filledOpacityStart : restingOpacityStart)} 100%)`
-                  : `linear-gradient(90deg, ${alpha(theme.startHex, filled ? filledOpacityStart : restingOpacityStart)} 0%, ${alpha(theme.endHex, filled ? filledOpacityEnd : restingOpacityEnd)} 100%)`
-
-                const hoverBg = selected
-                  ? activeBg
-                  : isHighest
-                    ? `linear-gradient(110deg, ${alpha('#6d28d9', isLight ? 0.32 : 0.42)} 0%, ${alpha('#a855f7', isLight ? 0.38 : 0.48)} 50%, ${alpha('#6d28d9', isLight ? 0.32 : 0.42)} 100%)`
-                    : `linear-gradient(90deg, ${alpha(theme.startHex, isLight ? 0.28 : 0.38)} 0%, ${alpha(theme.endHex, isLight ? 0.34 : 0.44)} 100%)`
-
-                return {
-                  width: '100%',
-                  minWidth: 0,
-                  height: 22,
-                  px: 0.5,
-                  borderRadius: 1,
-                  position: 'relative',
-                  overflow: 'hidden',
-                  backgroundImage: selected ? activeBg : trailBg,
-                  backgroundSize: isHighest ? '200% 100%' : '100% 100%',
-                  color: selected
-                    ? '#ffffff'
-                    : filled
-                      ? isLight
-                        ? theme.role === 'lowest'
-                          ? '#1d4ed8'
-                          : '#4338ca'
-                        : '#eef2ff'
-                      : isHighest
-                        ? isLight
-                          ? '#6b21a8'
-                          : '#d8b4fe'
-                        : text.secondary,
-                  boxShadow:
-                    selected && isHighest
-                      ? 'inset 0 0 0 1px rgba(251, 191, 36, 0.48), 0 1px 4px rgba(147, 51, 234, 0.35)'
-                      : selected
-                        ? `0 1px 3px ${alpha(theme.midHex, 0.3)}`
-                        : 'none',
-                  transition: 'color 140ms ease, box-shadow 140ms ease, filter 140ms ease',
-                  '@keyframes thinkingPurpleFlow': {
-                    '0%': { backgroundPosition: '0% 50%' },
-                    '100%': { backgroundPosition: '200% 50%' },
-                  },
-                  animation: isHighest
-                    ? 'thinkingPurpleFlow 3.2s linear infinite'
-                    : 'none',
-                  '&:hover': {
-                    backgroundImage: hoverBg,
-                    filter: selected ? 'brightness(1.06)' : 'none',
-                  },
-                  '@media (prefers-reduced-motion: reduce)': {
-                    animation: 'none',
-                  },
-                }
+        <Box
+          sx={{
+            position: 'relative',
+            flex: 1,
+            minWidth: 0,
+            height: BAR_HEIGHT,
+            display: 'flex',
+            alignItems: 'center',
+          }}
+        >
+          <Box
+            aria-hidden
+            sx={({ palette: { mode } }) => ({
+              position: 'relative',
+              width: '100%',
+              height: BAR_HEIGHT,
+              borderRadius: '3px',
+              overflow: 'hidden',
+              backgroundImage:
+                mode === 'light'
+                  ? 'linear-gradient(90deg, rgba(37, 99, 235, 0.14) 0%, rgba(91, 75, 231, 0.16) 50%, rgba(147, 51, 234, 0.24) 100%)'
+                  : 'linear-gradient(90deg, rgba(59, 130, 246, 0.2) 0%, rgba(99, 102, 241, 0.22) 50%, rgba(168, 85, 247, 0.3) 100%)',
+              boxShadow:
+                mode === 'light'
+                  ? 'inset 0 1px 2px rgba(15, 23, 42, 0.08)'
+                  : 'inset 0 1px 2px rgba(0, 0, 0, 0.35)',
+            })}
+          >
+            <Box
+              sx={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: isHighest
+                  ? '100%'
+                  : `max(${THUMB_WIDTH}px, calc(${metrics.percent}% + ${(0.5 - metrics.ratio) * THUMB_WIDTH}px))`,
+                borderRadius: '3px',
+                backgroundImage: isHighest
+                  ? 'linear-gradient(90deg, #2563eb 0%, #5b4be7 30%, #7c3aed 54%, #a855f7 74%, #7e22ce 88%, #2563eb 100%)'
+                  : metrics.fillGradient,
+                backgroundSize: isHighest ? '200% 100%' : '100% 100%',
+                transition: 'width 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+                '@keyframes thinkingSliderFlow': {
+                  '0%': { backgroundPosition: '0% 50%' },
+                  '100%': { backgroundPosition: '200% 50%' },
+                },
+                animation: isHighest
+                  ? 'thinkingSliderFlow 2.8s linear infinite'
+                  : 'none',
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                  transition: 'none',
+                },
               }}
-            >
-              {isHighest && (
+            />
+
+            {options.map((option, index) => {
+              const stepRatio =
+                options.length <= 1 ? 1 : index / (options.length - 1)
+              const active = index <= activeIndex
+              return (
                 <Box
-                  aria-hidden
+                  key={option.value}
                   sx={{
                     position: 'absolute',
-                    inset: 0,
+                    top: '50%',
+                    left: `calc(${stepRatio * 100}% + ${(0.5 - stepRatio) * THUMB_WIDTH}px)`,
+                    width: 2.5,
+                    height: 2.5,
+                    borderRadius: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    bgcolor: active
+                      ? 'rgba(255, 255, 255, 0.58)'
+                      : 'rgba(100, 116, 139, 0.35)',
                     pointerEvents: 'none',
-                    opacity: selected ? 1 : 0.65,
-                    '@keyframes thinkingGoldGlint': {
-                      '0%, 100%': { opacity: 0.45, transform: 'scale(0.85)' },
-                      '50%': { opacity: 1, transform: 'scale(1.15)' },
+                  }}
+                />
+              )
+            })}
+
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                opacity: isHighest ? 1 : 0.45,
+                '@keyframes thinkingSliderGoldGlint': {
+                  '0%, 100%': { opacity: 0.45, transform: 'scale(0.85)' },
+                  '50%': { opacity: 1, transform: 'scale(1.15)' },
+                },
+              }}
+            >
+              {GOLD_SPECKS.map((speck, speckIndex) => (
+                <Box
+                  key={speckIndex}
+                  sx={{
+                    position: 'absolute',
+                    right: speck.right,
+                    top: 'top' in speck ? speck.top : undefined,
+                    bottom: 'bottom' in speck ? speck.bottom : undefined,
+                    width: speck.size,
+                    height: speck.size,
+                    borderRadius: '50%',
+                    bgcolor: isHighest ? '#fde68a' : '#f59e0b',
+                    boxShadow: isHighest
+                      ? '0 0 2.5px rgba(253, 224, 71, 0.95)'
+                      : 'none',
+                    animation: isHighest
+                      ? `thinkingSliderGoldGlint 2.2s ease-in-out ${speck.delay} infinite`
+                      : 'none',
+                    '@media (prefers-reduced-motion: reduce)': {
+                      animation: 'none',
                     },
                   }}
-                >
-                  {GOLD_SPECKS.map((speck, speckIndex) => (
-                    <Box
-                      key={speckIndex}
-                      sx={{
-                        position: 'absolute',
-                        top: 'top' in speck ? speck.top : undefined,
-                        bottom: 'bottom' in speck ? speck.bottom : undefined,
-                        left: 'left' in speck ? speck.left : undefined,
-                        right: 'right' in speck ? speck.right : undefined,
-                        width: speck.size,
-                        height: speck.size,
-                        borderRadius: '50%',
-                        bgcolor: selected ? '#fde68a' : '#f59e0b',
-                        boxShadow: selected
-                          ? '0 0 2.5px rgba(253, 224, 71, 0.9)'
-                          : '0 0 1.5px rgba(245, 158, 11, 0.55)',
-                        animation: `thinkingGoldGlint 2.4s ease-in-out ${speck.delay} infinite`,
-                        '@media (prefers-reduced-motion: reduce)': {
-                          animation: 'none',
-                        },
-                      }}
-                    />
-                  ))}
-                </Box>
-              )}
-              <Typography
-                component="span"
-                noWrap
+                />
+              ))}
+            </Box>
+          </Box>
+
+          <Box
+            aria-hidden
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              left: `calc(${metrics.percent}% - ${metrics.ratio * THUMB_WIDTH}px)`,
+              width: THUMB_WIDTH,
+              height: BAR_HEIGHT,
+              borderRadius: '3px',
+              transform: 'translateY(-50%)',
+              bgcolor: metrics.thumbHex,
+              border: isHighest
+                ? '1.5px solid #fde68a'
+                : '1.5px solid #ffffff',
+              boxShadow: isHighest
+                ? '0 0 0 1px rgba(147, 51, 234, 0.35), 0 1px 4px rgba(147, 51, 234, 0.48)'
+                : `0 1px 3px ${alpha(metrics.thumbHex, 0.42)}`,
+              pointerEvents: 'none',
+              transition:
+                'left 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease',
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'none',
+              },
+            }}
+          >
+            {isHighest && (
+              <Box
                 sx={{
-                  position: 'relative',
-                  zIndex: 1,
-                  fontSize: '0.6875rem',
-                  lineHeight: 1,
-                  fontWeight: selected ? 700 : 500,
-                  letterSpacing: 0.05,
+                  position: 'absolute',
+                  top: 2,
+                  right: 2,
+                  width: 1.5,
+                  height: 1.5,
+                  borderRadius: '50%',
+                  bgcolor: '#fef08a',
                 }}
-              >
-                {option.label}
-              </Typography>
-            </ButtonBase>
-          )
-        })}
+              />
+            )}
+          </Box>
+
+          <Box
+            component="input"
+            type="range"
+            min={0}
+            max={Math.max(0, options.length - 1)}
+            step={1}
+            value={activeIndex}
+            aria-label={ariaLabel}
+            aria-valuetext={currentOption.label}
+            onChange={(event) => {
+              const nextIndex = Number(event.target.value)
+              const nextOption = options[nextIndex]
+              if (nextOption) {
+                onChange(nextOption.value)
+              }
+            }}
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              m: 0,
+              opacity: 0,
+              cursor: 'pointer',
+              zIndex: 2,
+            }}
+          />
+        </Box>
+
+        <Typography
+          component="span"
+          sx={({ palette: { mode } }) => ({
+            width: 34,
+            flexShrink: 0,
+            textAlign: 'right',
+            fontSize: '0.6875rem',
+            lineHeight: 1,
+            fontWeight: 600,
+            fontVariantNumeric: 'tabular-nums',
+            color:
+              mode === 'light'
+                ? metrics.thumbHex
+                : isHighest
+                  ? '#d8b4fe'
+                  : metrics.role === 'lowest'
+                    ? '#60a5fa'
+                    : '#a5b4fc',
+          })}
+        >
+          {currentOption.label}
+        </Typography>
       </Box>
     </Tooltip>
   )

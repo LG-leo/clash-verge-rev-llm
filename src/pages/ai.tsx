@@ -325,7 +325,7 @@ const AiPage = () => {
                 minHeight: 0,
                 overflowY: 'auto',
                 p: 1.5,
-                pb: 8.5,
+                pb: 6.5,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1,

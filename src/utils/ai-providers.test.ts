@@ -10,6 +10,7 @@ import {
   formatTokenCount,
   getThinkingEffortOptions,
   getThinkingEffortSegmentTheme,
+  getThinkingEffortSliderMetrics,
   normalizeThinkingEffort,
 } from './ai-providers'
 
@@ -66,6 +67,27 @@ test('thinking effort segment theme transitions from blue to purple', () => {
   const threeMid = getThinkingEffortSegmentTheme(1, 3)
   assert.equal(threeMid.role, 'middle')
   assert.equal(getThinkingEffortSegmentTheme(2, 3).role, 'highest')
+})
+
+test('thinking effort slider metrics compute percentage, thumb color, and gradients', () => {
+  const min = getThinkingEffortSliderMetrics(0, 5)
+  const med = getThinkingEffortSliderMetrics(2, 5)
+  const max = getThinkingEffortSliderMetrics(4, 5)
+
+  assert.equal(min.role, 'lowest')
+  assert.equal(min.percent, 0)
+  assert.equal(min.thumbHex, '#2563eb')
+
+  assert.equal(med.role, 'middle')
+  assert.equal(med.percent, 50)
+  assert.equal(med.thumbHex, '#5b4be7')
+  assert.ok(med.fillGradient.includes('#2563eb'))
+  assert.ok(med.fillGradient.includes('#5b4be7'))
+
+  assert.equal(max.role, 'highest')
+  assert.equal(max.percent, 100)
+  assert.equal(max.thumbHex, '#9333ea')
+  assert.ok(max.fillGradient.includes('#a855f7'))
 })
 
 test('filterAiProviders matches category, id, url, and note', () => {
