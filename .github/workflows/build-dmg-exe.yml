@@ -1,0 +1,269 @@
+name: Build DMG and EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag name (leave blank to use v<version>)'
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: 'Mark GitHub Release as prerelease'
+        required: false
+        type: boolean
+        default: true
+      draft:
+        description: 'Keep GitHub Release as draft'
+        required: false
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+
+concurrency:
+  group: '${{ github.workflow }} - ${{ github.ref }}'
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      draft: ${{ steps.meta.outputs.draft }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_NAME="${{ github.ref_name }}"
+            if [[ "$TAG_NAME" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+            DRAFT="false"
+          else
+            if [ -n "$INPUT_TAG" ]; then
+              TAG_NAME="$INPUT_TAG"
+            else
+              VERSION=$(node -p "require('./package.json').version")
+              TAG_NAME="v${VERSION}"
+            fi
+            PRERELEASE="${INPUT_PRERELEASE:-true}"
+            DRAFT="${INPUT_DRAFT:-false}"
+          fi
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "draft=$DRAFT" >> "$GITHUB_OUTPUT"
+
+      - name: Create or reuse GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Reusing existing release for $TAG_NAME"
+          else
+            args=(
+              release create "$TAG_NAME"
+              --target "$GITHUB_SHA"
+              --title "Clash Verge Rev $TAG_NAME"
+              --generate-notes
+              --draft
+            )
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            fi
+            gh "${args[@]}"
+          fi
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [prepare]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bundle: dmg
+            name: macos-arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            bundle: dmg
+            name: macos-x64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            name: windows-x64
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            bundle: nsis
+            name: windows-arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+          targets: ${{ matrix.target }}
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: 'v1-rust'
+          shared-key: 'rust-dmg-exe-${{ matrix.os }}-${{ matrix.target }}'
+          workspaces: |
+            . -> target
+          cache-all-crates: true
+          cache-workspace-crates: true
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: '12.30.1'
+          run_install: false
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+
+      - name: Install dependencies and prepare resources
+        shell: bash
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+          node scripts/build/prebuild.mjs ${{ matrix.target }}
+
+      - name: Write Tauri build override config
+        shell: bash
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_UPDATER_KEY" = "true" ]; then
+            cat > tauri.ci.override.json << 'EOF'
+          {
+            "build": {
+              "beforeBuildCommand": "pnpm exec vite build"
+            }
+          }
+          EOF
+          else
+            cat > tauri.ci.override.json << 'EOF'
+          {
+            "bundle": {
+              "createUpdaterArtifacts": false
+            },
+            "build": {
+              "beforeBuildCommand": "pnpm exec vite build"
+            }
+          }
+          EOF
+          fi
+
+      - name: Tauri build
+        uses: tauri-apps/tauri-action@v1
+        env:
+          NODE_OPTIONS: '--max_old_space_size=4096'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tauriScript: pnpm
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config tauri.ci.override.json
+
+      - name: Upload Artifacts (macOS DMG)
+        if: matrix.bundle == 'dmg'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}-dmg
+          archive: false
+          path: target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Upload Artifacts (Windows EXE)
+        if: matrix.bundle == 'nsis'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}-exe
+          archive: false
+          path: target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+      - name: Upload assets to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+        run: |
+          shopt -s nullglob
+          if [ "${{ matrix.bundle }}" = "dmg" ]; then
+            files=(
+              target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+              target/${{ matrix.target }}/release/bundle/dmg/*.dmg.sig
+              target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz
+              target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz.sig
+            )
+          else
+            files=(
+              target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+              target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe.sig
+              target/${{ matrix.target }}/release/bundle/nsis/*.nsis.zip
+              target/${{ matrix.target }}/release/bundle/nsis/*.nsis.zip.sig
+            )
+          fi
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No release bundles found for ${{ matrix.target }}"
+            exit 1
+          fi
+          gh release upload "$TAG_NAME" "${files[@]}" --clobber
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.draft != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+        run: gh release edit "$TAG_NAME" --draft=false
