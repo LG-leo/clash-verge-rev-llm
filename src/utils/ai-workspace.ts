@@ -60,21 +60,100 @@ export interface AiConversation {
   readonly subAgents: AiSubAgent[]
 }
 
-export interface AiWorkspaceSettings {
+export type DshPluginProtocol =
+  | 'mcp'
+  | 'harness-hook'
+  | 'context-provider'
+  | 'sub-agent'
+
+export interface DshCommunityPlugin {
+  readonly id: string
+  readonly name: string
+  readonly source: string
+  readonly entry: string
+  readonly protocol: DshPluginProtocol
+  readonly description: string
+  readonly version: string
+  readonly enabled: boolean
+  readonly builtIn?: boolean
+}
+
+export interface DshHarnessSettings {
+  readonly dshEnabled: boolean
+  readonly dshAutoDiscoverWorkspace: boolean
+  readonly dshWorkspaceManifestPath: string
+  readonly dshPlugins: readonly DshCommunityPlugin[]
+}
+
+export interface AiWorkspaceSettings extends DshHarnessSettings {
   readonly providerId: string
   readonly provider: 'custom' | 'openai-compatible' | 'anthropic-compatible'
   readonly baseUrl: string
   readonly model: string
   readonly routeThroughProxy: boolean
   readonly streamResponse: boolean
-  readonly dshEnabled: boolean
-  readonly dshBridgeHost: string
-  readonly dshBridgePort: number
-  readonly dshAutoSync: boolean
 }
 
 export const AI_CONVERSATIONS_STORAGE_KEY = 'cvr_ai_conversations_v1'
 export const AI_SETTINGS_STORAGE_KEY = 'cvr_ai_settings_v1'
+
+export const DEFAULT_DSH_PLUGINS: readonly DshCommunityPlugin[] = [
+  {
+    id: 'dsh-mcp-bridge',
+    name: 'MCP Tool Bridge',
+    source: 'github:deepseek-harness/dsh-mcp-bridge',
+    entry: 'npx -y @dsh-community/mcp-bridge',
+    protocol: 'mcp',
+    description:
+      '对接社区 MCP 工具服务（文件检索、Git、数据库、Web Fetch）至 DeepSeek Harness 工具循环。',
+    version: '0.4.0',
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'dsh-repo-verify-hook',
+    name: 'Repo & Diff Verify Hook',
+    source: 'github:deepseek-harness/dsh-repo-verify',
+    entry: '.dsh/hooks/repo-verify.mjs',
+    protocol: 'harness-hook',
+    description:
+      '在 DeepSeek Agent 每次修改代码后自动触发构建/单测校验钩子并回传诊断摘要。',
+    version: '0.2.3',
+    enabled: false,
+    builtIn: true,
+  },
+  {
+    id: 'dsh-workspace-rag',
+    name: 'Workspace Context & RAG',
+    source: 'npm:@dsh-community/context-rag',
+    entry: 'https://127.0.0.1:7420/rag/query',
+    protocol: 'context-provider',
+    description:
+      '为 DeepSeek 主对话与 Sub-agent 挂载本地代码索引、文档片段与向量检索上下文。',
+    version: '0.3.1',
+    enabled: false,
+    builtIn: true,
+  },
+  {
+    id: 'dsh-subagent-pack',
+    name: 'Community Sub-agent Pack',
+    source: 'github:deepseek-harness/dsh-subagent-pack',
+    entry: '.dsh/agents/community-pack.json',
+    protocol: 'sub-agent',
+    description:
+      '提供代码审查、安全审计与测试用例生成等社区 Sub-agent 角色适配器。',
+    version: '0.1.8',
+    enabled: false,
+    builtIn: true,
+  },
+]
+
+export const DEFAULT_DSH_SETTINGS: DshHarnessSettings = {
+  dshEnabled: true,
+  dshAutoDiscoverWorkspace: true,
+  dshWorkspaceManifestPath: '.dsh/plugins.json',
+  dshPlugins: DEFAULT_DSH_PLUGINS,
+}
 
 export const DEFAULT_AI_SETTINGS: AiWorkspaceSettings = {
   providerId: 'openai',
@@ -83,10 +162,7 @@ export const DEFAULT_AI_SETTINGS: AiWorkspaceSettings = {
   model: 'gpt-5',
   routeThroughProxy: true,
   streamResponse: true,
-  dshEnabled: false,
-  dshBridgeHost: '127.0.0.1',
-  dshBridgePort: 10808,
-  dshAutoSync: false,
+  ...DEFAULT_DSH_SETTINGS,
 }
 
 const DEFAULT_USAGE: AiUsageStats = {
@@ -740,6 +816,137 @@ const VALID_PROVIDERS = new Set<AiWorkspaceSettings['provider']>([
   'anthropic-compatible',
 ])
 
+const VALID_DSH_PROTOCOLS = new Set<DshPluginProtocol>([
+  'mcp',
+  'harness-hook',
+  'context-provider',
+  'sub-agent',
+])
+
+const toPluginSlug = (name: string): string => {
+  const normalized = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return normalized || 'community-plugin'
+}
+
+export interface NewDshPluginInput {
+  readonly name: string
+  readonly source: string
+  readonly entry?: string
+  readonly protocol: DshPluginProtocol
+  readonly description?: string
+  readonly version?: string
+}
+
+export const addDshCommunityPlugin = (
+  plugins: readonly DshCommunityPlugin[],
+  input: NewDshPluginInput,
+): { nextPlugins: DshCommunityPlugin[]; created: DshCommunityPlugin } | null => {
+  const name = input.name.trim()
+  const source = input.source.trim()
+  if (!name || !source) return null
+  const protocol = VALID_DSH_PROTOCOLS.has(input.protocol)
+    ? input.protocol
+    : 'mcp'
+  const baseId = `dsh-${toPluginSlug(name)}`
+  let candidateId = baseId
+  let suffix = 2
+  while (plugins.some((item) => item.id === candidateId)) {
+    candidateId = `${baseId}-${suffix}`
+    suffix += 1
+  }
+  const created: DshCommunityPlugin = {
+    id: candidateId,
+    name,
+    source,
+    entry: input.entry?.trim() || source,
+    protocol,
+    description:
+      input.description?.trim() || '自定义社区插件接入清单（本地已登记）。',
+    version: input.version?.trim() || '0.1.0',
+    enabled: true,
+    builtIn: false,
+  }
+  return {
+    nextPlugins: [created, ...plugins],
+    created,
+  }
+}
+
+export const toggleDshCommunityPlugin = (
+  plugins: readonly DshCommunityPlugin[],
+  pluginId: string,
+  enabled: boolean,
+): DshCommunityPlugin[] =>
+  plugins.map((item) =>
+    item.id === pluginId ? { ...item, enabled } : item,
+  )
+
+export const removeDshCommunityPlugin = (
+  plugins: readonly DshCommunityPlugin[],
+  pluginId: string,
+): DshCommunityPlugin[] =>
+  plugins.filter((item) => item.id !== pluginId || item.builtIn)
+
+export const filterDshCommunityPlugins = (
+  plugins: readonly DshCommunityPlugin[],
+  query: string,
+  protocol: DshPluginProtocol | 'all' = 'all',
+): DshCommunityPlugin[] => {
+  const normalized = query.trim().toLowerCase()
+  return plugins.filter((item) => {
+    if (protocol !== 'all' && item.protocol !== protocol) return false
+    if (!normalized) return true
+    return (
+      item.id.toLowerCase().includes(normalized) ||
+      item.name.toLowerCase().includes(normalized) ||
+      item.source.toLowerCase().includes(normalized) ||
+      item.entry.toLowerCase().includes(normalized) ||
+      item.description.toLowerCase().includes(normalized)
+    )
+  })
+}
+
+const parseDshPlugins = (raw: unknown): DshCommunityPlugin[] => {
+  if (!Array.isArray(raw)) return [...DEFAULT_DSH_PLUGINS]
+  const parsed = raw
+    .filter(isRecord)
+    .map((item): DshCommunityPlugin | null => {
+      const id = typeof item.id === 'string' ? item.id.trim() : ''
+      const name = typeof item.name === 'string' ? item.name.trim() : ''
+      const source = typeof item.source === 'string' ? item.source.trim() : ''
+      if (!id || !name || !source) return null
+      const protocol: DshPluginProtocol =
+        typeof item.protocol === 'string' &&
+        VALID_DSH_PROTOCOLS.has(item.protocol as DshPluginProtocol)
+          ? (item.protocol as DshPluginProtocol)
+          : 'mcp'
+      return {
+        id,
+        name,
+        source,
+        entry:
+          typeof item.entry === 'string' && item.entry.trim()
+            ? item.entry.trim()
+            : source,
+        protocol,
+        description:
+          typeof item.description === 'string' ? item.description : '',
+        version:
+          typeof item.version === 'string' && item.version.trim()
+            ? item.version.trim()
+            : '0.1.0',
+        enabled: typeof item.enabled === 'boolean' ? item.enabled : false,
+        builtIn: typeof item.builtIn === 'boolean' ? item.builtIn : undefined,
+      }
+    })
+    .filter((item): item is DshCommunityPlugin => item !== null)
+  return parsed.length > 0 ? parsed : [...DEFAULT_DSH_PLUGINS]
+}
+
 export const parseStoredAiSettings = (
   raw: string | null,
 ): AiWorkspaceSettings => {
@@ -756,13 +963,6 @@ export const parseStoredAiSettings = (
       VALID_PROVIDERS.has(parsed.provider as AiWorkspaceSettings['provider'])
         ? (parsed.provider as AiWorkspaceSettings['provider'])
         : DEFAULT_AI_SETTINGS.provider
-    const port =
-      typeof parsed.dshBridgePort === 'number' &&
-      Number.isInteger(parsed.dshBridgePort) &&
-      parsed.dshBridgePort >= 1 &&
-      parsed.dshBridgePort <= 65535
-        ? parsed.dshBridgePort
-        : DEFAULT_AI_SETTINGS.dshBridgePort
 
     return {
       providerId,
@@ -786,16 +986,17 @@ export const parseStoredAiSettings = (
       dshEnabled:
         typeof parsed.dshEnabled === 'boolean'
           ? parsed.dshEnabled
-          : DEFAULT_AI_SETTINGS.dshEnabled,
-      dshBridgeHost:
-        typeof parsed.dshBridgeHost === 'string' && parsed.dshBridgeHost.trim()
-          ? parsed.dshBridgeHost.trim()
-          : DEFAULT_AI_SETTINGS.dshBridgeHost,
-      dshBridgePort: port,
-      dshAutoSync:
-        typeof parsed.dshAutoSync === 'boolean'
-          ? parsed.dshAutoSync
-          : DEFAULT_AI_SETTINGS.dshAutoSync,
+          : DEFAULT_DSH_SETTINGS.dshEnabled,
+      dshAutoDiscoverWorkspace:
+        typeof parsed.dshAutoDiscoverWorkspace === 'boolean'
+          ? parsed.dshAutoDiscoverWorkspace
+          : DEFAULT_DSH_SETTINGS.dshAutoDiscoverWorkspace,
+      dshWorkspaceManifestPath:
+        typeof parsed.dshWorkspaceManifestPath === 'string' &&
+        parsed.dshWorkspaceManifestPath.trim()
+          ? parsed.dshWorkspaceManifestPath.trim()
+          : DEFAULT_DSH_SETTINGS.dshWorkspaceManifestPath,
+      dshPlugins: parseDshPlugins(parsed.dshPlugins),
     }
   } catch {
     return DEFAULT_AI_SETTINGS

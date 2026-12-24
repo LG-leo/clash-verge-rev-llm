@@ -1,11 +1,13 @@
 import {
   ContentCopyRounded,
   ExtensionRounded,
+  RadarRounded,
 } from '@mui/icons-material'
 import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -24,11 +26,13 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { probeListener } from '@/services/cmds'
 import {
   DEFAULT_BROWSER_EXTENSION_SETTINGS,
   buildBrowserExtensionYaml,
   normalizeBrowserExtensionSettings,
   validateBrowserExtensionSettings,
+  type BrowserExtensionChainMode,
   type BrowserExtensionProtocol,
   type BrowserExtensionSettings,
 } from '@/utils/browser-extension-chain'
@@ -60,6 +64,10 @@ export function BrowserExtensionDialog({
   const [appendToChain, setAppendToChain] = useState(true)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copiedCli, setCopiedCli] = useState(false)
+  const [probeState, setProbeState] = useState<
+    'idle' | 'listening' | 'free' | 'error'
+  >('idle')
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -71,6 +79,8 @@ export function BrowserExtensionDialog({
     )
     setAppendToChain(true)
     setCopied(false)
+    setCopiedCli(false)
+    setProbeState('idle')
     setSubmitError(null)
   }, [initialSettings, open])
 
@@ -84,12 +94,33 @@ export function BrowserExtensionDialog({
     [form, previousHopName],
   )
 
+  const daemonCommand = useMemo(() => {
+    const parts = [
+      'node scripts/lib/browser-extension-daemon.mjs --daemon',
+      `--host ${form.server.trim() || '127.0.0.1'}`,
+      `--port ${form.port}`,
+      `--mode ${form.chain_mode}`,
+    ]
+    if (form.chain_mode === 'dual_listener') {
+      parts.push(`--upstream-port ${form.upstream_listener_port}`)
+    }
+    return parts.join(' ')
+  }, [form.chain_mode, form.port, form.server, form.upstream_listener_port])
+
   const updateField = <K extends keyof BrowserExtensionSettings>(
     key: K,
     value: BrowserExtensionSettings[K],
   ) => {
-    setForm((prev) => ({ ...prev, [key]: value }))
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === 'chain_mode'
+        ? { terminal_only: value === 'dual_listener' }
+        : null),
+    }))
     setCopied(false)
+    setCopiedCli(false)
+    setProbeState('idle')
     setSubmitError(null)
   }
 
@@ -99,6 +130,33 @@ export function BrowserExtensionDialog({
       setCopied(true)
     } catch {
       setCopied(false)
+    }
+  }
+
+  const handleCopyCli = async () => {
+    try {
+      await navigator.clipboard.writeText(daemonCommand)
+      setCopiedCli(true)
+    } catch {
+      setCopiedCli(false)
+    }
+  }
+
+  const handleProbePort = async () => {
+    try {
+      const outcome = await probeListener({
+        address: `${form.server.trim() || '127.0.0.1'}:${form.port}`,
+        transports: ['tcp'],
+      })
+      if (outcome.status === 'conflict') {
+        setProbeState('listening')
+      } else if (outcome.status === 'available') {
+        setProbeState('free')
+      } else {
+        setProbeState('error')
+      }
+    } catch {
+      setProbeState('error')
     }
   }
 
@@ -150,6 +208,37 @@ export function BrowserExtensionDialog({
             label={t('proxies.page.browserExtension.enable')}
           />
 
+          <Box>
+            <FormControl fullWidth size="small">
+              <InputLabel id="browser-ext-chain-mode-label">
+                {t('proxies.page.browserExtension.chainMode')}
+              </InputLabel>
+              <Select
+                labelId="browser-ext-chain-mode-label"
+                label={t('proxies.page.browserExtension.chainMode')}
+                value={form.chain_mode}
+                onChange={(event) =>
+                  updateField(
+                    'chain_mode',
+                    event.target.value as BrowserExtensionChainMode,
+                  )
+                }
+              >
+                <MenuItem value="entry">
+                  {t('proxies.page.browserExtension.chainModeEntry')}
+                </MenuItem>
+                <MenuItem value="dual_listener">
+                  {t('proxies.page.browserExtension.chainModeDualListener')}
+                </MenuItem>
+              </Select>
+              <FormHelperText>
+                {form.chain_mode === 'entry'
+                  ? t('proxies.page.browserExtension.chainModeEntryHint')
+                  : t('proxies.page.browserExtension.chainModeDualListenerHint')}
+              </FormHelperText>
+            </FormControl>
+          </Box>
+
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               fullWidth
@@ -196,6 +285,22 @@ export function BrowserExtensionDialog({
               slotProps={{ htmlInput: { min: 1, max: 65535 } }}
               sx={{ minWidth: 140 }}
             />
+            {form.chain_mode === 'dual_listener' && (
+              <TextField
+                size="small"
+                type="number"
+                label={t('proxies.page.browserExtension.upstreamListenerPort')}
+                value={form.upstream_listener_port}
+                onChange={(event) =>
+                  updateField(
+                    'upstream_listener_port',
+                    Number(event.target.value),
+                  )
+                }
+                slotProps={{ htmlInput: { min: 1, max: 65535 } }}
+                sx={{ minWidth: 170 }}
+              />
+            )}
           </Stack>
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -243,18 +348,107 @@ export function BrowserExtensionDialog({
             <FormControlLabel
               control={
                 <Switch
-                  checked={form.terminal_only}
+                  checked={form.prevent_dns_leak}
                   onChange={(event) =>
-                    updateField('terminal_only', event.target.checked)
+                    updateField('prevent_dns_leak', event.target.checked)
                   }
                 />
               }
-              label={t('proxies.page.browserExtension.terminalOnly')}
+              label={t('proxies.page.browserExtension.preventDnsLeak')}
             />
             <FormHelperText sx={{ mt: -0.5, ml: 1.5 }}>
-              {t('proxies.page.browserExtension.terminalOnlyHint')}
+              {t('proxies.page.browserExtension.preventDnsLeakHint')}
             </FormHelperText>
           </Box>
+
+          <Box>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={form.daemon_enabled}
+                  onChange={(event) =>
+                    updateField('daemon_enabled', event.target.checked)
+                  }
+                />
+              }
+              label={t('proxies.page.browserExtension.daemonEnabled')}
+            />
+            <FormHelperText sx={{ mt: -0.5, ml: 1.5 }}>
+              {t('proxies.page.browserExtension.daemonEnabledHint')}
+            </FormHelperText>
+          </Box>
+
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{ alignItems: { sm: 'center' } }}
+          >
+            <TextField
+              fullWidth
+              size="small"
+              label={t('proxies.page.browserExtension.daemonProcessName')}
+              placeholder={t(
+                'proxies.page.browserExtension.daemonProcessNamePlaceholder',
+              )}
+              helperText={t('proxies.page.browserExtension.daemonProcessNameHint')}
+              value={form.daemon_process_name ?? ''}
+              onChange={(event) =>
+                updateField('daemon_process_name', event.target.value)
+              }
+            />
+          </Stack>
+
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<RadarRounded fontSize="small" />}
+              onClick={() => {
+                handleProbePort().catch(() => {})
+              }}
+            >
+              {t('proxies.page.browserExtension.probeBridgePort')}
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentCopyRounded fontSize="small" />}
+              onClick={() => {
+                handleCopyCli().catch(() => {})
+              }}
+            >
+              {copiedCli
+                ? t('proxies.page.browserExtension.daemonCmdCopied')
+                : t('proxies.page.browserExtension.copyDaemonCmd')}
+            </Button>
+            {probeState !== 'idle' && (
+              <Chip
+                size="small"
+                color={
+                  probeState === 'listening'
+                    ? 'success'
+                    : probeState === 'free'
+                      ? 'warning'
+                      : 'error'
+                }
+                label={
+                  probeState === 'listening'
+                    ? t('proxies.page.browserExtension.probeListening', {
+                        port: form.port,
+                      })
+                    : probeState === 'free'
+                      ? t('proxies.page.browserExtension.probeIdle', {
+                          port: form.port,
+                        })
+                      : t('proxies.page.browserExtension.probeFailed')
+                }
+              />
+            )}
+          </Stack>
 
           {form.enabled && (
             <FormControlLabel

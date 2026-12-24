@@ -101,16 +101,20 @@ async fn connect(group: &str, nodes: &[String], live: &Proxy, previous: Option<S
     let browser_ext_name = browser_extension
         .as_ref()
         .map(|settings| settings.effective_name().to_owned());
-    let browser_ext_terminal_only = browser_extension
+    let browser_ext_mode = browser_extension
         .as_ref()
-        .is_some_and(|settings| settings.terminal_only);
+        .map(|settings| settings.effective_chain_mode());
     for (index, node) in nodes.iter().enumerate() {
         let is_browser_ext = browser_ext_name.as_deref() == Some(node.as_str());
-        if is_browser_ext && browser_ext_terminal_only {
-            ensure!(
-                index + 1 == nodes.len(),
-                "Browser extension node must be the terminal hop"
-            );
+        if is_browser_ext && let Some(mode) = browser_ext_mode {
+            match mode {
+                crate::config::browser_extension::BrowserExtensionChainMode::Entry => {
+                    ensure!(index == 0, "Browser extension node must be the entry hop");
+                }
+                crate::config::browser_extension::BrowserExtensionChainMode::DualListener => {
+                    ensure!(index + 1 == nodes.len(), "Browser extension node must be the terminal hop");
+                }
+            }
         }
         let in_group = members.iter().any(|member| member == node.as_str());
         let in_runtime = proxies

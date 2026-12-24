@@ -3,21 +3,27 @@ import test from 'node:test'
 
 import {
   addConversation,
+  addDshCommunityPlugin,
   AI_ROUTES,
   appendMessageToThread,
   buildAiChatPath,
   countSubAgentsRecursive,
   createDefaultConversations,
   DEFAULT_AI_SETTINGS,
+  DEFAULT_DSH_PLUGINS,
+  DEFAULT_DSH_SETTINGS,
   extractChatIdFromPath,
+  filterDshCommunityPlugins,
   findSubAgentPath,
   formatSubAgentCompactSummary,
   getLatestSubAgentMessagePreview,
   parseStoredAiSettings,
   parseStoredConversations,
   removeConversation,
+  removeDshCommunityPlugin,
   renameConversation,
   resolveActiveConversationId,
+  toggleDshCommunityPlugin,
   updateThreadConfig,
 } from './ai-workspace'
 
@@ -116,22 +122,91 @@ test('parseStoredConversations migrates legacy items cleanly', () => {
   assert.equal(parsed[0].providerId, 'openai')
 })
 
-test('parseStoredAiSettings validates providerId, provider, and bridge port', () => {
+test('parseStoredAiSettings validates providerId, provider, and community plugin portal settings', () => {
   assert.deepEqual(parseStoredAiSettings(null), DEFAULT_AI_SETTINGS)
   const parsed = parseStoredAiSettings(
     JSON.stringify({
       providerId: 'kimi-coding',
       provider: 'invalid-provider',
       dshBridgePort: 99999,
-      dshEnabled: true,
+      dshEnabled: false,
+      dshAutoDiscoverWorkspace: false,
+      dshWorkspaceManifestPath: '  .dsh/custom-plugins.json  ',
+      dshPlugins: [
+        {
+          id: 'custom-reviewer',
+          name: 'DeepSeek Git Reviewer',
+          source: 'github:community/git-reviewer',
+          protocol: 'harness-hook',
+          enabled: true,
+        },
+        { id: '', name: 'Broken', source: '' },
+      ],
       baseUrl: 'https://api.kimi.com/coding/v1',
     }),
   )
   assert.equal(parsed.providerId, 'kimi-coding')
   assert.equal(parsed.provider, DEFAULT_AI_SETTINGS.provider)
-  assert.equal(parsed.dshBridgePort, DEFAULT_AI_SETTINGS.dshBridgePort)
-  assert.equal(parsed.dshEnabled, true)
+  assert.equal(parsed.dshEnabled, false)
+  assert.equal(parsed.dshAutoDiscoverWorkspace, false)
+  assert.equal(parsed.dshWorkspaceManifestPath, '.dsh/custom-plugins.json')
+  assert.equal(parsed.dshPlugins.length, 1)
+  assert.equal(parsed.dshPlugins[0].id, 'custom-reviewer')
+  assert.equal(parsed.dshPlugins[0].entry, 'github:community/git-reviewer')
   assert.equal(parsed.baseUrl, 'https://api.kimi.com/coding/v1')
+
+  const fallbackPlugins = parseStoredAiSettings(
+    JSON.stringify({ dshPlugins: 'not-an-array' }),
+  )
+  assert.equal(fallbackPlugins.dshPlugins.length, DEFAULT_DSH_PLUGINS.length)
+})
+
+test('community plugin helpers add, toggle, filter, and remove custom plugins cleanly', () => {
+  assert.equal(
+    addDshCommunityPlugin(DEFAULT_DSH_PLUGINS, {
+      name: '   ',
+      source: 'github:a/b',
+      protocol: 'mcp',
+    }),
+    null,
+  )
+
+  const added = addDshCommunityPlugin(DEFAULT_DSH_PLUGINS, {
+    name: 'Git Reviewer',
+    source: 'github:community/git-reviewer',
+    protocol: 'harness-hook',
+    entry: 'npx -y @community/git-reviewer',
+    description: 'PR diff review hook',
+  })
+  assert.ok(added)
+  assert.equal(added.created.id, 'dsh-git-reviewer')
+  assert.equal(added.created.enabled, true)
+  assert.equal(added.nextPlugins.length, DEFAULT_DSH_PLUGINS.length + 1)
+
+  const toggled = toggleDshCommunityPlugin(
+    added.nextPlugins,
+    added.created.id,
+    false,
+  )
+  assert.equal(
+    toggled.find((item) => item.id === added.created.id)?.enabled,
+    false,
+  )
+
+  assert.equal(
+    filterDshCommunityPlugins(toggled, 'git-reviewer', 'harness-hook').length,
+    1,
+  )
+  assert.equal(filterDshCommunityPlugins(toggled, 'git-reviewer', 'mcp').length, 0)
+
+  const afterRemoveCustom = removeDshCommunityPlugin(toggled, added.created.id)
+  assert.equal(afterRemoveCustom.length, DEFAULT_DSH_PLUGINS.length)
+
+  const afterAttemptRemoveBuiltIn = removeDshCommunityPlugin(
+    afterRemoveCustom,
+    DEFAULT_DSH_SETTINGS.dshPlugins[0].id,
+  )
+  assert.equal(afterAttemptRemoveBuiltIn.length, DEFAULT_DSH_PLUGINS.length)
 })
 
 test('buildAiChatPath and extractChatIdFromPath round-trip safely', () => {

@@ -7,8 +7,8 @@ use crate::{
     },
     core::auto_backup,
     core::{
-        CoreManager, SilentUpdater, autostart, hotkey, lightweight, logger, manager::ConfigUpdateGuard, proxy_control,
-        tray,
+        CoreManager, SilentUpdater, autostart, browser_extension_daemon::BrowserExtensionDaemon, hotkey, lightweight,
+        logger, manager::ConfigUpdateGuard, proxy_control, tray,
     },
 };
 use anyhow::Result;
@@ -47,6 +47,10 @@ async fn ensure_effect(
     match effect {
         Effect::RestartCore => {
             ensure_restart(manager).await?;
+        }
+        Effect::BrowserExtensionDaemon => {
+            let ext = Config::verge().await.latest_arc().browser_extension.clone();
+            BrowserExtensionDaemon::global().reconcile(ext.as_ref()).await?;
         }
         Effect::ClashConfig => {
             manager.update_config_in_patch(update, patch.tailscale.as_ref()).await?;
@@ -148,6 +152,10 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
     .await;
     if let Err(error) = result {
         transaction.rollback();
+        if verge_patch.browser_extension.is_some() {
+            let committed = verge.data_arc().browser_extension.clone();
+            let _ = BrowserExtensionDaemon::global().reconcile(committed.as_ref()).await;
+        }
         let runtime_changed = !Arc::ptr_eq(&original_runtime, &runtime.data_arc());
         if runtime_changed {
             announce(Refresh::Clash);

@@ -39,7 +39,7 @@ import {
 } from '@/types/proxy-view'
 import {
   buildBrowserExtensionChainPreview,
-  enforceTerminalPlacement,
+  enforceExtensionHopPlacement,
   type BrowserExtensionSettings,
 } from '@/utils/browser-extension-chain'
 
@@ -390,7 +390,7 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
 
   const edit = (next: string[], settingsOverride?: BrowserExtensionSettings | null) => {
     if (pending) return
-    const normalized = enforceTerminalPlacement(
+    const normalized = enforceExtensionHopPlacement(
       next,
       settingsOverride ?? browserExtension,
     )
@@ -533,7 +533,11 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
       <BrowserExtensionDialog
         open={browserExtDialogOpen}
         initialSettings={browserExtension}
-        previousHopName={nodes.filter((n) => n !== browserExtension?.name).at(-1)}
+        previousHopName={
+          browserExtension?.chain_mode === 'dual_listener'
+            ? nodes.filter((n) => n !== browserExtension?.name).at(-1)
+            : nodes.find((n) => n !== browserExtension?.name)
+        }
         onClose={() => setBrowserExtDialogOpen(false)}
         onSave={handleSaveBrowserExtension}
       />

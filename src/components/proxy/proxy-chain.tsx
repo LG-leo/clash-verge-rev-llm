@@ -35,7 +35,7 @@ import { TooltipIcon } from '@/components/base'
 import type { ChainAction } from '@/services/bindings'
 import type { ProxyNodeView } from '@/types/proxy-view'
 import {
-  enforceTerminalPlacement,
+  enforceExtensionHopPlacement,
   isBrowserExtensionNode,
   type BrowserExtensionSettings,
 } from '@/utils/browser-extension-chain'
@@ -68,7 +68,8 @@ interface ProxyChainItemProps {
   index: number
   isFirst: boolean
   isLast: boolean
-  isBrowserExit?: boolean
+  isBrowserExt?: boolean
+  browserExtMode?: 'entry' | 'dual_listener'
   options: string[]
   onReplace: (name: string) => void
   onRemove: () => void
@@ -99,7 +100,8 @@ const ChainCard = ({
   index,
   isFirst,
   isLast,
-  isBrowserExit,
+  isBrowserExt,
+  browserExtMode,
   isDragging,
   isDropping,
   handleRef,
@@ -110,15 +112,17 @@ const ChainCard = ({
 
   const [query, setQuery] = useState<string | null>(null)
   const delay = node?.history.at(-1)?.delay
-  const roleLabel = isBrowserExit
-    ? t('proxies.page.chain.browserExitNode')
+  const roleLabel = isBrowserExt
+    ? browserExtMode === 'entry'
+      ? t('proxies.page.chain.browserEntryNode')
+      : t('proxies.page.chain.browserExitNode')
     : isFirst
       ? t('proxies.page.chain.entryNode')
       : isLast
         ? t('proxies.page.chain.exitNode')
         : undefined
 
-  const roleColor = isBrowserExit
+  const roleColor = isBrowserExt
     ? theme.palette.info.main
     : isFirst
       ? theme.palette.success.main
@@ -321,13 +325,15 @@ export const ProxyChain = ({
   const browserExitEnabled = !!browserExtension?.enabled
   const browserExitIncluded =
     browserExitEnabled && nodes.includes(browserExtension.name)
+  const browserExtMode =
+    browserExtension?.chain_mode === 'dual_listener' ? 'dual_listener' : 'entry'
   const handleDragEnd = ({ operation, canceled }: DragEndEvent) => {
     const { source, target } = operation
     if (canceled || !target || !isSortable(source)) return
     const { index, initialIndex } = source.sortable
     if (index !== initialIndex) {
       onUpdateChain(
-        enforceTerminalPlacement(
+        enforceExtensionHopPlacement(
           arrayMove(nodes, initialIndex, index),
           browserExtension,
         ),
@@ -336,7 +342,7 @@ export const ProxyChain = ({
   }
   const replace = (index: number, name: string) => {
     if (nodes[index] === name) return
-    const next = enforceTerminalPlacement(
+    const next = enforceExtensionHopPlacement(
       nodes.map((item, i) => (i === index ? name : item)),
       browserExtension,
     )
@@ -488,7 +494,9 @@ export const ProxyChain = ({
                 disabled={pending}
                 sx={{ py: 0.25, px: 1, fontSize: 12 }}
               >
-                {t('proxies.page.chain.appendBrowserExtension')}
+                {browserExtMode === 'entry'
+                  ? t('proxies.page.chain.prependBrowserExtension')
+                  : t('proxies.page.chain.appendBrowserExtension')}
               </Button>
             )}
             <Button
@@ -533,7 +541,8 @@ export const ProxyChain = ({
                   index={index}
                   isFirst={index === 0}
                   isLast={index === nodes.length - 1 && nodes.length > 1}
-                  isBrowserExit={isBrowserExtensionNode(name, browserExtension)}
+                  isBrowserExt={isBrowserExtensionNode(name, browserExtension)}
+                  browserExtMode={browserExtMode}
                   options={[name, ...replacements]}
                   onReplace={(value) => replace(index, value)}
                   onRemove={() =>

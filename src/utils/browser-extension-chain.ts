@@ -1,5 +1,7 @@
 export type BrowserExtensionProtocol = 'socks5' | 'http'
 
+export type BrowserExtensionChainMode = 'entry' | 'dual_listener'
+
 export interface BrowserExtensionSettings {
   enabled: boolean
   name: string
@@ -10,10 +12,16 @@ export interface BrowserExtensionSettings {
   password?: string
   udp: boolean
   tls: boolean
+  chain_mode: BrowserExtensionChainMode
+  upstream_listener_port: number
+  prevent_dns_leak: boolean
+  daemon_enabled: boolean
+  daemon_process_name?: string
   terminal_only: boolean
 }
 
 export const CHAIN_NODE_PREFIX = '🔗\u2009'
+export const UPSTREAM_LISTENER_NAME = 'ext-up-in'
 
 export const DEFAULT_BROWSER_EXTENSION_SETTINGS: BrowserExtensionSettings = {
   enabled: false,
@@ -25,7 +33,12 @@ export const DEFAULT_BROWSER_EXTENSION_SETTINGS: BrowserExtensionSettings = {
   password: '',
   udp: true,
   tls: false,
-  terminal_only: true,
+  chain_mode: 'entry',
+  upstream_listener_port: 10809,
+  prevent_dns_leak: true,
+  daemon_enabled: true,
+  daemon_process_name: '',
+  terminal_only: false,
 }
 
 const RESERVED_NODE_NAMES = new Set([
@@ -37,11 +50,21 @@ const RESERVED_NODE_NAMES = new Set([
   'COMPATIBLE',
 ])
 
+const DNS_RESOLVING_RULE_TYPES = new Set([
+  'IP-CIDR',
+  'IP-CIDR6',
+  'GEOIP',
+  'IP-ASN',
+  'SRC-IP-CIDR',
+])
+
 export function normalizeBrowserExtensionSettings(
   raw?: Partial<BrowserExtensionSettings> | null,
 ): BrowserExtensionSettings {
   const protocol: BrowserExtensionProtocol =
     raw?.protocol === 'http' ? 'http' : 'socks5'
+  const chain_mode: BrowserExtensionChainMode =
+    raw?.chain_mode === 'dual_listener' ? 'dual_listener' : 'entry'
   const name = (raw?.name ?? DEFAULT_BROWSER_EXTENSION_SETTINGS.name).trim()
   const server = (
     raw?.server ?? DEFAULT_BROWSER_EXTENSION_SETTINGS.server
@@ -51,6 +74,13 @@ export function normalizeBrowserExtensionSettings(
     Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535
       ? rawPort
       : DEFAULT_BROWSER_EXTENSION_SETTINGS.port
+  const rawUpstreamPort = Number(raw?.upstream_listener_port)
+  const upstream_listener_port =
+    Number.isInteger(rawUpstreamPort) &&
+    rawUpstreamPort >= 1 &&
+    rawUpstreamPort <= 65535
+      ? rawUpstreamPort
+      : DEFAULT_BROWSER_EXTENSION_SETTINGS.upstream_listener_port
 
   return {
     enabled: Boolean(raw?.enabled),
@@ -62,8 +92,15 @@ export function normalizeBrowserExtensionSettings(
     password: raw?.password ?? '',
     udp: raw?.udp ?? DEFAULT_BROWSER_EXTENSION_SETTINGS.udp,
     tls: Boolean(raw?.tls),
-    terminal_only:
-      raw?.terminal_only ?? DEFAULT_BROWSER_EXTENSION_SETTINGS.terminal_only,
+    chain_mode,
+    upstream_listener_port,
+    prevent_dns_leak:
+      raw?.prevent_dns_leak ??
+      DEFAULT_BROWSER_EXTENSION_SETTINGS.prevent_dns_leak,
+    daemon_enabled:
+      raw?.daemon_enabled ?? DEFAULT_BROWSER_EXTENSION_SETTINGS.daemon_enabled,
+    daemon_process_name: raw?.daemon_process_name?.trim() || '',
+    terminal_only: chain_mode === 'dual_listener',
   }
 }
 
@@ -92,6 +129,24 @@ export function validateBrowserExtensionSettings(
     return 'proxies.page.browserExtension.errors.invalidPort'
   }
 
+  if (settings.chain_mode === 'dual_listener') {
+    if (
+      !Number.isInteger(settings.upstream_listener_port) ||
+      settings.upstream_listener_port < 1 ||
+      settings.upstream_listener_port > 65535
+    ) {
+      return 'proxies.page.browserExtension.errors.invalidUpstreamPort'
+    }
+    if (settings.upstream_listener_port === settings.port) {
+      return 'proxies.page.browserExtension.errors.portConflict'
+    }
+  }
+
+  const processName = settings.daemon_process_name?.trim() ?? ''
+  if (processName && /[\r\n,]/.test(processName)) {
+    return 'proxies.page.browserExtension.errors.invalidProcessName'
+  }
+
   return null
 }
 
@@ -106,14 +161,19 @@ export function isBrowserExtensionNode(
   return Boolean(target) && name === target
 }
 
-export function enforceTerminalPlacement(
+export function enforceExtensionHopPlacement(
   nodes: readonly string[],
   settings?: Partial<BrowserExtensionSettings> | null,
 ): string[] {
   const normalized = normalizeBrowserExtensionSettings(settings)
-  if (!normalized.enabled || !normalized.terminal_only) return [...nodes]
+  if (!normalized.enabled) return [...nodes]
   const index = nodes.indexOf(normalized.name)
-  if (index === -1 || index === nodes.length - 1) return [...nodes]
+  if (index === -1) return [...nodes]
+  if (normalized.chain_mode === 'entry') {
+    if (index === 0) return [...nodes]
+    return [normalized.name, ...nodes.slice(0, index), ...nodes.slice(index + 1)]
+  }
+  if (index === nodes.length - 1) return [...nodes]
   return [...nodes.slice(0, index), ...nodes.slice(index + 1), normalized.name]
 }
 
@@ -124,9 +184,22 @@ export function canPlaceInChain(
   settings?: Partial<BrowserExtensionSettings> | null,
 ): boolean {
   const normalized = normalizeBrowserExtensionSettings(settings)
-  if (!normalized.enabled || !normalized.terminal_only) return true
-  if (name === normalized.name) return targetIndex === nodes.length - 1
-  return true
+  if (!normalized.enabled) return true
+  if (name !== normalized.name) return true
+  if (normalized.chain_mode === 'entry') return targetIndex === 0
+  return targetIndex === nodes.length - 1
+}
+
+export function appendNoResolveToRule(rule: string): string {
+  const trimmed = rule.trim()
+  if (!trimmed) return rule
+  const parts = trimmed.split(',').map((part) => part.trim())
+  if (parts.length < 3) return rule
+  if (!DNS_RESOLVING_RULE_TYPES.has(parts[0].toUpperCase())) return rule
+  if (parts.slice(2).some((part) => part.toLowerCase() === 'no-resolve')) {
+    return rule
+  }
+  return `${trimmed},no-resolve`
 }
 
 export function buildBrowserExtensionOutbound(
@@ -156,14 +229,51 @@ const yamlScalar = (value: string | number | boolean): string => {
 
 export function buildBrowserExtensionYaml(
   settings: BrowserExtensionSettings,
-  dialerProxy?: string,
+  upstreamNodeName?: string,
 ): string {
-  const outbound = buildBrowserExtensionOutbound(settings, dialerProxy)
-  const lines = Object.entries(outbound).map(([key, value], index) => {
+  const normalized = normalizeBrowserExtensionSettings(settings)
+  const outbound = buildBrowserExtensionOutbound(normalized)
+  const proxyLines = Object.entries(outbound).map(([key, value], index) => {
     const prefix = index === 0 ? '  - ' : '    '
     return `${prefix}${key}: ${yamlScalar(value as string | number | boolean)}`
   })
-  return ['proxies:', ...lines].join('\n')
+
+  const sections: string[] = []
+  if (normalized.chain_mode === 'dual_listener') {
+    const target = upstreamNodeName?.trim() || 'Proxy-Upstream'
+    sections.push(
+      'listeners:',
+      `  - name: ${UPSTREAM_LISTENER_NAME}`,
+      '    type: socks',
+      '    listen: 127.0.0.1',
+      `    port: ${normalized.upstream_listener_port}`,
+      '    udp: true',
+      `    proxy: ${yamlScalar(target)}`,
+    )
+  }
+
+  sections.push('proxies:', ...proxyLines)
+
+  if (normalized.chain_mode === 'entry' && upstreamNodeName?.trim()) {
+    sections.push(
+      `  - name: ${yamlScalar(upstreamNodeName.trim())}`,
+      `    dialer-proxy: ${yamlScalar(normalized.name)}`,
+    )
+  }
+
+  const ruleLines: string[] = []
+  const processName = normalized.daemon_process_name?.trim()
+  if (processName) {
+    ruleLines.push(`  - ${yamlScalar(`PROCESS-NAME,${processName},DIRECT`)}`)
+  }
+  if (normalized.prevent_dns_leak) {
+    ruleLines.push('  - IP-CIDR,1.2.3.4/32,Proxy,no-resolve')
+  }
+  if (ruleLines.length > 0) {
+    sections.push('rules:', ...ruleLines)
+  }
+
+  return sections.join('\n')
 }
 
 export function buildBrowserExtensionChainPreview(
@@ -173,7 +283,9 @@ export function buildBrowserExtensionChainPreview(
   const normalized = normalizeBrowserExtensionSettings(settings)
   if (!normalized.enabled) return [...nodes]
   if (nodes.includes(normalized.name)) {
-    return enforceTerminalPlacement(nodes, normalized)
+    return enforceExtensionHopPlacement(nodes, normalized)
   }
-  return [...nodes, normalized.name]
+  return normalized.chain_mode === 'entry'
+    ? [normalized.name, ...nodes]
+    : [...nodes, normalized.name]
 }

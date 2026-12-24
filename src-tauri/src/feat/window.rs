@@ -198,6 +198,9 @@ pub async fn clean_async() -> CleanupResult {
         restore_dns_after_core_stop,
     )
     .await;
+    crate::core::browser_extension_daemon::BrowserExtensionDaemon::global()
+        .stop()
+        .await;
     result.stop_error = stop_error.into_inner();
 
     logging!(
@@ -290,6 +293,9 @@ async fn clean_session_ending_best_effort() -> CleanupResult {
         restore_dns_after_core_stop,
     )
     .await;
+    crate::core::browser_extension_daemon::BrowserExtensionDaemon::global()
+        .stop()
+        .await;
 
     logging!(
         info,

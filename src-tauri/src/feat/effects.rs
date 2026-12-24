@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Effect {
     RestartCore,
+    BrowserExtensionDaemon,
     ClashConfig,
     Autostart,
     Language,
@@ -85,7 +86,7 @@ verge_registry! {
     tun_tray_icon => [TrayIcon];
     enable_tun_mode => Tun;
     tailscale => [ClashConfig];
-    browser_extension => [ClashConfig];
+    browser_extension => [BrowserExtensionDaemon, ClashConfig];
     enable_auto_launch => [Autostart];
     enable_silent_start => NoEffect;
     enable_system_proxy => [SystemProxy, TrayMenu, TrayTooltip, TrayIcon];

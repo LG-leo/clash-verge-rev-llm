@@ -244,7 +244,9 @@ export interface TranslationResources {
             projectFolder: string
             providerSelect: string
             send: string
+            subAgentPanelCollapse: string
             subAgentPanelEmpty: string
+            subAgentPanelExpand: string
             subAgentPanelTitle: string
             temperature: string
             thinkingEffort: string
@@ -277,16 +279,43 @@ export interface TranslationResources {
             title: string
           }
           dshExtensionPage: {
-            autoSync: string
-            bridgeHost: string
-            bridgePort: string
-            description: string
-            enableExtension: string
-            generalSection: string
-            openProxyChain: string
-            statusDisabled: string
-            statusEnabled: string
-            statusSection: string
+            autoDiscover: string
+            builtInBadge: string
+            connectButton: string
+            connectSection: string
+            customBadge: string
+            emptyPlugins: string
+            enablePortal: string
+            filterProtocol: string
+            gatewaySection: string
+            manifestPath: string
+            manifestPathPlaceholder: string
+            openAiSettings: string
+            openAiWorkspace: string
+            pluginDescription: string
+            pluginDescriptionPlaceholder: string
+            pluginEntry: string
+            pluginEntryPlaceholder: string
+            pluginName: string
+            pluginNamePlaceholder: string
+            pluginProtocol: string
+            pluginSource: string
+            pluginSourcePlaceholder: string
+            protocolAll: string
+            protocolContext: string
+            protocolHook: string
+            protocolMcp: string
+            protocolSubAgent: string
+            registryHint: string
+            registryTitle: string
+            removePlugin: string
+            resetDefaults: string
+            searchPlugins: string
+            specDescription: string
+            specTitle: string
+            statusActive: string
+            statusPaused: string
+            subtitle: string
             title: string
           }
           menu: {

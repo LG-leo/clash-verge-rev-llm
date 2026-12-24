@@ -5,6 +5,7 @@ use crate::{
     config::Config,
     core::{
         CoreManager, Timer,
+        browser_extension_daemon::BrowserExtensionDaemon,
         handle::Handle,
         hotkey::Hotkey,
         logger,
@@ -83,6 +84,7 @@ async fn resolve_setup() {
 
     let _ = futures::join!(
         core_init,
+        init_browser_extension_daemon(),
         init_tray(),
         init_timer(),
         init_hotkey(),
@@ -150,6 +152,14 @@ async fn init_auto_lightweight_boot() {
 
 async fn init_auto_backup() {
     auto_backup::init().await;
+}
+
+async fn init_browser_extension_daemon() {
+    let settings = Config::verge().await.latest_arc().browser_extension.clone();
+    logging_error!(
+        Type::Setup,
+        BrowserExtensionDaemon::global().reconcile(settings.as_ref()).await
+    );
 }
 
 fn init_silent_updater() {
