@@ -42,6 +42,30 @@ To make sure your contribution is assessed fairly:
 
 If your pull request receives an `ai-slop` label, the fastest way to clear it is substantive: link (or ask us to create) the underlying issue, narrow the scope, or push implementation changes that respond to review feedback. Editing the pull request description alone does not change the assessment.
 
+## Fork Scope
+
+This repository is the `clash-verge-rev-llm` fork of Clash Verge Rev. Fork work
+belongs to these three areas and nothing else:
+
+1. **AI LLM interface and `dsh-mode-diff`** — exposes the integration entry for
+   Gemini/GPT agents; requires a locally running API.
+2. **AI LLM `dsh-extension`** — the extension part of the same integration.
+3. **Firefox VPN extension compatibility** — the fork's mihomo/Clash Verge Rev
+   core accepts a browser VPN extension as a selectable layer.
+
+Fork-specific scope is a plain overlay on Clash Verge Rev; there is no sandbox
+around the agent, and the fork is not a backup tool. Everything else in this
+guide applies unchanged: the DeClaude Policy, contribution ownership, issue
+linkage, validation, and the upstream task routing in [AGENTS.md](AGENTS.md).
+
+Keep fork changes out of shared code where an extension point can own them.
+Changes to upstream behavior must still pass the upstream validation scopes and
+leave upstream behavior intact when the fork features are unused.
+
+Current status: early prototype. The three areas above are being ported in
+first; any of them may be incomplete in this branch. Do not document a fork
+capability as working unless the same change makes it work.
+
 ## Development Setup
 
 Before contributing, you need to set up your development environment. Follow the steps below carefully.
