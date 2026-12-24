@@ -37,6 +37,7 @@ import type { ProxyNodeView } from '@/types/proxy-view'
 import {
   enforceExtensionHopPlacement,
   isBrowserExtensionNode,
+  type BrowserExtensionChainMode,
   type BrowserExtensionSettings,
 } from '@/utils/browser-extension-chain'
 
@@ -58,7 +59,7 @@ interface ProxyChainProps {
   unavailable: boolean
   onExitChainMode: () => void
   browserExtension?: BrowserExtensionSettings | null
-  onOpenBrowserExtension?: () => void
+  onOpenBrowserExtension?: (mode?: BrowserExtensionChainMode) => void
   onAppendBrowserExtension?: () => void
 }
 
@@ -355,12 +356,17 @@ export const ProxyChain = ({
 
   return (
     <Paper
-      elevation={1}
+      elevation={4}
       sx={{
         height: '100%',
-        p: 2,
+        p: 2.5,
         display: 'flex',
         flexDirection: 'column',
+        border: '2px solid',
+        borderColor: theme.palette.primary.main,
+        borderRadius: 2,
+        boxShadow: `0 8px 32px ${theme.palette.primary.main}33`,
+        bgcolor: theme.palette.mode === 'dark' ? 'rgba(20, 24, 38, 0.95)' : 'rgba(248, 250, 255, 0.98)',
       }}
     >
       <Box
@@ -369,10 +375,21 @@ export const ProxyChain = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           mb: 2,
+          pb: 1,
+          borderBottom: '2px solid',
+          borderColor: theme.palette.primary.main + '44',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <Typography variant="h6">{t('proxies.page.chain.header')}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Chip
+            label="CHAIN"
+            size="small"
+            color="primary"
+            sx={{ fontWeight: 800, fontSize: 11, px: 0.5 }}
+          />
+          <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
+            {t('proxies.page.chain.header')}
+          </Typography>
           <TooltipIcon
             title={chainWarning}
             icon={WarningRounded}
@@ -388,8 +405,9 @@ export const ProxyChain = ({
               onClick={() => onApply('delete')}
               sx={{
                 color: theme.palette.error.main,
+                bgcolor: theme.palette.error.main + '15',
                 '&:hover': {
-                  backgroundColor: theme.palette.error.light + '20',
+                  backgroundColor: theme.palette.error.main + '30',
                 },
               }}
               title={t('proxies.page.actions.clearChainConfig')}
@@ -400,8 +418,11 @@ export const ProxyChain = ({
           {connected && changed && (
             <Button
               size="small"
+              variant="outlined"
+              color="primary"
               disabled={pending || nodes.length < 2 || unavailable}
               onClick={() => onApply({ connect: nodes })}
+              sx={{ fontWeight: 600 }}
             >
               {t('shared.actions.save')}
             </Button>
@@ -418,7 +439,9 @@ export const ProxyChain = ({
             }
             color={connected ? 'error' : 'success'}
             sx={{
-              minWidth: 90,
+              minWidth: 100,
+              fontWeight: 700,
+              boxShadow: connected ? undefined : `0 4px 14px ${theme.palette.success.main}66`,
             }}
             title={
               !connected && nodes.length < 2
@@ -440,7 +463,7 @@ export const ProxyChain = ({
           variant="body2"
           noWrap
           title={activeNodes.join(' → ')}
-          sx={{ mb: 1 }}
+          sx={{ mb: 1, fontWeight: 600, color: theme.palette.primary.main }}
         >
           {t('shared.statuses.enabled')} · {activeNodes.join(' → ')}
         </Typography>
@@ -449,7 +472,7 @@ export const ProxyChain = ({
         severity={
           unavailable ? 'error' : nodes.length === 1 ? 'warning' : 'info'
         }
-        sx={{ mb: 1.5 }}
+        sx={{ mb: 1.5, fontWeight: 500 }}
       >
         {unavailable
           ? t('proxies.page.chain.unavailable')
@@ -462,52 +485,139 @@ export const ProxyChain = ({
         <Box
           sx={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1,
-            mb: 1.5,
-            p: 1,
-            borderRadius: 1,
-            border: '1px solid',
-            borderColor: browserExitEnabled ? 'info.main' : 'divider',
-            bgcolor: 'action.hover',
+            flexDirection: 'column',
+            gap: 1.25,
+            mb: 2,
+            p: 1.5,
+            borderRadius: 1.5,
+            border: '2px solid',
+            borderColor: browserExitEnabled
+              ? theme.palette.info.main
+              : theme.palette.warning.main,
+            bgcolor: browserExitEnabled
+              ? theme.palette.info.main + '12'
+              : theme.palette.warning.main + '12',
+            boxShadow: `0 4px 16px ${browserExitEnabled ? theme.palette.info.main : theme.palette.warning.main}26`,
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-            <ExtensionRounded
-              fontSize="small"
-              color={browserExitEnabled ? 'info' : 'action'}
-            />
-            <Typography variant="caption" noWrap sx={{ fontWeight: 600 }}>
-              {browserExitEnabled
-                ? `${browserExtension.name} (${browserExtension.protocol.toUpperCase()} ${browserExtension.server}:${browserExtension.port})`
-                : t('proxies.page.chain.configureBrowserExtension')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-            {browserExitEnabled && !browserExitIncluded && onAppendBrowserExtension && (
-              <Button
-                size="small"
-                variant="contained"
-                color="info"
-                onClick={onAppendBrowserExtension}
-                disabled={pending}
-                sx={{ py: 0.25, px: 1, fontSize: 12 }}
-              >
-                {browserExtMode === 'entry'
-                  ? t('proxies.page.chain.prependBrowserExtension')
-                  : t('proxies.page.chain.appendBrowserExtension')}
-              </Button>
-            )}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                minWidth: 0,
+              }}
+            >
+              <ExtensionRounded
+                fontSize="medium"
+                color={browserExitEnabled ? 'info' : 'warning'}
+              />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    color: browserExitEnabled ? 'info.dark' : 'warning.dark',
+                  }}
+                >
+                  {t('proxies.page.chain.configureBrowserExtension')}
+                </Typography>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
+                  {browserExitEnabled
+                    ? `${browserExtension.name} (${browserExtension.protocol.toUpperCase()} ${browserExtension.server}:${browserExtension.port})`
+                    : t('proxies.page.browserExtension.sandboxNote')}
+                </Typography>
+              </Box>
+            </Box>
             <Button
               size="small"
               variant="outlined"
-              onClick={onOpenBrowserExtension}
+              color={browserExitEnabled ? 'info' : 'warning'}
+              onClick={() => onOpenBrowserExtension(undefined)}
               disabled={pending}
-              sx={{ py: 0.25, px: 1, fontSize: 12 }}
+              sx={{
+                py: 0.5,
+                px: 1.25,
+                fontSize: 12,
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
             >
-              {t('layout.components.navigation.primary.settings')}
+              {t('proxies.page.chain.openExtensionSettings')}
             </Button>
+          </Box>
+
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Button
+              size="small"
+              variant={
+                browserExitEnabled && browserExtMode === 'entry'
+                  ? 'contained'
+                  : 'outlined'
+              }
+              color="info"
+              onClick={() => onOpenBrowserExtension('entry')}
+              disabled={pending}
+              sx={{
+                fontWeight: 700,
+                flex: 1,
+                minWidth: 130,
+                textTransform: 'none',
+              }}
+            >
+              {t('proxies.page.browserExtension.chainModeEntry')}
+            </Button>
+            <Button
+              size="small"
+              variant={
+                browserExitEnabled && browserExtMode === 'dual_listener'
+                  ? 'contained'
+                  : 'outlined'
+              }
+              color="primary"
+              onClick={() => onOpenBrowserExtension('dual_listener')}
+              disabled={pending}
+              sx={{
+                fontWeight: 700,
+                flex: 1,
+                minWidth: 130,
+                textTransform: 'none',
+              }}
+            >
+              {t('proxies.page.browserExtension.chainModeDualListener')}
+            </Button>
+            {browserExitEnabled &&
+              !browserExitIncluded &&
+              onAppendBrowserExtension && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="success"
+                  onClick={onAppendBrowserExtension}
+                  disabled={pending}
+                  sx={{ fontWeight: 700 }}
+                >
+                  {browserExtMode === 'entry'
+                    ? t('proxies.page.chain.prependBrowserExtension')
+                    : t('proxies.page.chain.appendBrowserExtension')}
+                </Button>
+              )}
           </Box>
         </Box>
       )}

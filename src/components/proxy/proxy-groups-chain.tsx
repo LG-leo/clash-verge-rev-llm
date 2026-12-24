@@ -40,6 +40,7 @@ import {
 import {
   buildBrowserExtensionChainPreview,
   enforceExtensionHopPlacement,
+  type BrowserExtensionChainMode,
   type BrowserExtensionSettings,
 } from '@/utils/browser-extension-chain'
 
@@ -342,6 +343,9 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
   })
   const [pending, setPending] = useState(false)
   const [browserExtDialogOpen, setBrowserExtDialogOpen] = useState(false)
+  const [browserExtDialogMode, setBrowserExtDialogMode] = useState<
+    BrowserExtensionChainMode | undefined
+  >(undefined)
   const candidates = useMemo(() => {
     const result = new Map<string, ProxyNodeView>()
     for (const item of renderList) {
@@ -521,7 +525,10 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
             unavailable={unavailable}
             onExitChainMode={onExitChainMode}
             browserExtension={browserExtension}
-            onOpenBrowserExtension={() => setBrowserExtDialogOpen(true)}
+            onOpenBrowserExtension={(targetMode) => {
+              setBrowserExtDialogMode(targetMode)
+              setBrowserExtDialogOpen(true)
+            }}
             onAppendBrowserExtension={() => {
               if (!browserExtension?.enabled) return
               edit(buildBrowserExtensionChainPreview(browserExtension, nodes))
@@ -533,8 +540,10 @@ export function ProxyGroupsChain(props: ProxyGroupsChainProps) {
       <BrowserExtensionDialog
         open={browserExtDialogOpen}
         initialSettings={browserExtension}
+        initialModeOverride={browserExtDialogMode}
         previousHopName={
-          browserExtension?.chain_mode === 'dual_listener'
+          (browserExtDialogMode ?? browserExtension?.chain_mode) ===
+          'dual_listener'
             ? nodes.filter((n) => n !== browserExtension?.name).at(-1)
             : nodes.find((n) => n !== browserExtension?.name)
         }

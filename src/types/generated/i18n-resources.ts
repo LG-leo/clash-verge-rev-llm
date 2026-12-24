@@ -661,33 +661,58 @@ export interface TranslationResources {
         }
         browserExtension: {
           appendAfterSave: string
+          chainMode: string
+          chainModeDualListener: string
+          chainModeDualListenerBadge: string
+          chainModeDualListenerFlow: string
+          chainModeDualListenerHint: string
+          chainModeEntry: string
+          chainModeEntryBadge: string
+          chainModeEntryFlow: string
+          chainModeEntryHint: string
           copied: string
+          copyDaemonCmd: string
           copyYaml: string
+          daemonCmdCopied: string
+          daemonEnabled: string
+          daemonEnabledHint: string
+          daemonProcessName: string
+          daemonProcessNameHint: string
+          daemonProcessNamePlaceholder: string
           description: string
           enable: string
           errors: {
             emptyName: string
             invalidPort: string
+            invalidProcessName: string
             invalidServer: string
+            invalidUpstreamPort: string
+            portConflict: string
             reservedName: string
             reservedPrefix: string
           }
           name: string
           password: string
           port: string
+          preventDnsLeak: string
+          preventDnsLeakHint: string
+          probeBridgePort: string
+          probeFailed: string
+          probeIdle: string
+          probeListening: string
           protocol: string
           sandboxNote: string
           server: string
-          terminalOnly: string
-          terminalOnlyHint: string
           title: string
           tls: string
           udp: string
+          upstreamListenerPort: string
           username: string
           yamlPreview: string
         }
         chain: {
           appendBrowserExtension: string
+          browserEntryNode: string
           browserExitNode: string
           browserExtensionPinned: string
           clearUnused: string
@@ -704,7 +729,9 @@ export interface TranslationResources {
           keepDisabled: string
           minimumNodes: string
           minimumNodesHint: string
+          openExtensionSettings: string
           overview: string
+          prependBrowserExtension: string
           saved: string
           unavailable: string
           warning: string

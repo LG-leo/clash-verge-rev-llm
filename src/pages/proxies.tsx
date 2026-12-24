@@ -1,4 +1,4 @@
-import { WarningRounded } from '@mui/icons-material'
+import { ExtensionRounded, WarningRounded } from '@mui/icons-material'
 import { Box, Button, ButtonGroup } from '@mui/material'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import {
   BasePage,
   TooltipIcon,
 } from '@/components/base'
+import { BrowserExtensionDialog } from '@/components/proxy/browser-extension-dialog'
 import { ProviderButton } from '@/components/proxy/provider-button'
 import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
 import { ProxyGroups } from '@/components/proxy/proxy-groups'
@@ -16,6 +17,11 @@ import { CLASH_MODES } from '@/hooks/clash-mode'
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useProfiles } from '@/hooks/use-profiles'
+import { useVerge } from '@/hooks/use-verge'
+import type {
+  BrowserExtensionChainMode,
+  BrowserExtensionSettings,
+} from '@/utils/browser-extension-chain'
 
 const readGroup = (value: string): string =>
   value.startsWith('"') ? JSON.parse(value) : value
@@ -34,6 +40,14 @@ const ProxyPage = () => {
 
   const { currentMode, isPending, onChangeMode } = useClashModeController()
   const { current } = useProfiles()
+  const { verge, patchVerge } = useVerge()
+  const browserExtension = verge?.browser_extension ?? null
+  const browserExtMode =
+    browserExtension?.chain_mode === 'dual_listener' ? 'dual_listener' : 'entry'
+  const [browserExtDialogOpen, setBrowserExtDialogOpen] = useState(false)
+  const [browserExtDialogMode, setBrowserExtDialogMode] = useState<
+    BrowserExtensionChainMode | undefined
+  >(undefined)
   const [selectedGroup, setSelectedGroup] = useLocalStorage(
     `proxy-chain-group:${current?.uid}`,
     '',
@@ -67,6 +81,21 @@ const ProxyPage = () => {
     if (!isChainMode) applyChainMode(true)
   }
 
+  const openBrowserExtDialog = (mode: BrowserExtensionChainMode) => {
+    setBrowserExtDialogMode(mode)
+    setBrowserExtDialogOpen(true)
+  }
+
+  const handleSaveBrowserExtension = async (
+    settings: BrowserExtensionSettings,
+    appendToChain: boolean,
+  ) => {
+    await patchVerge({ browser_extension: settings })
+    if (settings.enabled && appendToChain && !isChainMode) {
+      applyChainMode(true)
+    }
+  }
+
   const onExitChainMode = () => applyChainMode(false)
 
   return (
@@ -93,7 +122,14 @@ const ProxyPage = () => {
         )
       }
       header={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexWrap: 'wrap',
+          }}
+        >
           <ProviderButton />
 
           <ButtonGroup size="small">
@@ -119,6 +155,44 @@ const ProxyPage = () => {
             onToggle={applyChainMode}
             onOpenGroup={openGroup}
           />
+
+          <Button
+            size="small"
+            variant={
+              browserExtension?.enabled && browserExtMode === 'entry'
+                ? 'contained'
+                : 'outlined'
+            }
+            color="info"
+            startIcon={<ExtensionRounded fontSize="small" />}
+            onClick={() => openBrowserExtDialog('entry')}
+            sx={{
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              textTransform: 'none',
+            }}
+          >
+            {t('proxies.page.browserExtension.chainModeEntry')}
+          </Button>
+
+          <Button
+            size="small"
+            variant={
+              browserExtension?.enabled && browserExtMode === 'dual_listener'
+                ? 'contained'
+                : 'outlined'
+            }
+            color="primary"
+            startIcon={<ExtensionRounded fontSize="small" />}
+            onClick={() => openBrowserExtDialog('dual_listener')}
+            sx={{
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              textTransform: 'none',
+            }}
+          >
+            {t('proxies.page.browserExtension.chainModeDualListener')}
+          </Button>
         </Box>
       }
     >
@@ -135,6 +209,14 @@ const ProxyPage = () => {
       ) : (
         <BaseEmpty textKey="home.components.clashMode.errors.communication" />
       )}
+
+      <BrowserExtensionDialog
+        open={browserExtDialogOpen}
+        initialSettings={browserExtension}
+        initialModeOverride={browserExtDialogMode}
+        onClose={() => setBrowserExtDialogOpen(false)}
+        onSave={handleSaveBrowserExtension}
+      />
     </BasePage>
   )
 }

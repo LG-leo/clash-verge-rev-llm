@@ -7,6 +7,7 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Chip,
   Dialog,
   DialogActions,
@@ -40,6 +41,7 @@ import {
 interface BrowserExtensionDialogProps {
   open: boolean
   initialSettings?: Partial<BrowserExtensionSettings> | null
+  initialModeOverride?: BrowserExtensionChainMode
   previousHopName?: string
   onClose: () => void
   onSave: (
@@ -51,6 +53,7 @@ interface BrowserExtensionDialogProps {
 export function BrowserExtensionDialog({
   open,
   initialSettings,
+  initialModeOverride,
   previousHopName,
   onClose,
   onSave,
@@ -72,17 +75,21 @@ export function BrowserExtensionDialog({
 
   useEffect(() => {
     if (!open) return
-    setForm(
-      normalizeBrowserExtensionSettings(
-        initialSettings ?? DEFAULT_BROWSER_EXTENSION_SETTINGS,
-      ),
+    const base = normalizeBrowserExtensionSettings(
+      initialSettings ?? DEFAULT_BROWSER_EXTENSION_SETTINGS,
     )
+    const nextMode = initialModeOverride ?? base.chain_mode
+    setForm({
+      ...base,
+      chain_mode: nextMode,
+      terminal_only: nextMode === 'dual_listener',
+    })
     setAppendToChain(true)
     setCopied(false)
     setCopiedCli(false)
     setProbeState('idle')
     setSubmitError(null)
-  }, [initialSettings, open])
+  }, [initialModeOverride, initialSettings, open])
 
   const validationErrorKey = useMemo(
     () => (form.enabled ? validateBrowserExtensionSettings(form) : null),
@@ -182,19 +189,51 @@ export function BrowserExtensionDialog({
   }
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <ExtensionRounded color="primary" fontSize="small" />
-        <span>{t('proxies.page.browserExtension.title')}</span>
+    <Dialog
+      open={open}
+      onClose={saving ? undefined : onClose}
+      maxWidth="md"
+      fullWidth
+      slotProps={{
+        paper: {
+          sx: {
+            border: '2px solid',
+            borderColor: 'primary.main',
+            borderRadius: 2,
+            boxShadow: '0 12px 40px rgba(0, 0, 0, 0.25)',
+          },
+        },
+      }}
+    >
+      <DialogTitle
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+          bgcolor: 'primary.main',
+          color: 'primary.contrastText',
+          py: 2,
+          px: 3,
+        }}
+      >
+        <ExtensionRounded fontSize="medium" />
+        <Typography component="span" variant="h6" sx={{ fontWeight: 800, flex: 1 }}>
+          {t('proxies.page.browserExtension.title')}
+        </Typography>
+        <Chip
+          label="BRIDGE SETTINGS"
+          size="small"
+          sx={{ fontWeight: 800, bgcolor: 'rgba(255,255,255,0.25)', color: '#fff' }}
+        />
       </DialogTitle>
 
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          <Typography variant="body2" color="text.secondary">
+      <DialogContent dividers sx={{ p: 3 }}>
+        <Stack spacing={2.5}>
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.9rem' }}>
             {t('proxies.page.browserExtension.description')}
           </Typography>
 
-          <Alert severity="info">
+          <Alert severity="info" sx={{ fontWeight: 600 }}>
             {t('proxies.page.browserExtension.sandboxNote')}
           </Alert>
 
@@ -209,34 +248,105 @@ export function BrowserExtensionDialog({
           />
 
           <Box>
-            <FormControl fullWidth size="small">
-              <InputLabel id="browser-ext-chain-mode-label">
-                {t('proxies.page.browserExtension.chainMode')}
-              </InputLabel>
-              <Select
-                labelId="browser-ext-chain-mode-label"
-                label={t('proxies.page.browserExtension.chainMode')}
-                value={form.chain_mode}
-                onChange={(event) =>
-                  updateField(
-                    'chain_mode',
-                    event.target.value as BrowserExtensionChainMode,
-                  )
-                }
-              >
-                <MenuItem value="entry">
-                  {t('proxies.page.browserExtension.chainModeEntry')}
-                </MenuItem>
-                <MenuItem value="dual_listener">
-                  {t('proxies.page.browserExtension.chainModeDualListener')}
-                </MenuItem>
-              </Select>
-              <FormHelperText>
-                {form.chain_mode === 'entry'
-                  ? t('proxies.page.browserExtension.chainModeEntryHint')
-                  : t('proxies.page.browserExtension.chainModeDualListenerHint')}
-              </FormHelperText>
-            </FormControl>
+            <Typography
+              variant="subtitle2"
+              sx={{ fontWeight: 700, mb: 1, color: 'text.primary' }}
+            >
+              {t('proxies.page.browserExtension.chainMode')}
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              {(
+                [
+                  {
+                    mode: 'entry' as const,
+                    titleKey: 'proxies.page.browserExtension.chainModeEntry',
+                    badgeKey:
+                      'proxies.page.browserExtension.chainModeEntryBadge',
+                    flowKey: 'proxies.page.browserExtension.chainModeEntryFlow',
+                    hintKey: 'proxies.page.browserExtension.chainModeEntryHint',
+                    accent: 'info' as const,
+                  },
+                  {
+                    mode: 'dual_listener' as const,
+                    titleKey:
+                      'proxies.page.browserExtension.chainModeDualListener',
+                    badgeKey:
+                      'proxies.page.browserExtension.chainModeDualListenerBadge',
+                    flowKey:
+                      'proxies.page.browserExtension.chainModeDualListenerFlow',
+                    hintKey:
+                      'proxies.page.browserExtension.chainModeDualListenerHint',
+                    accent: 'primary' as const,
+                  },
+                ] as const
+              ).map((option) => {
+                const selected = form.chain_mode === option.mode
+                return (
+                  <ButtonBase
+                    key={option.mode}
+                    aria-pressed={selected}
+                    onClick={() => updateField('chain_mode', option.mode)}
+                    sx={(theme) => ({
+                      flex: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'stretch',
+                      textAlign: 'left',
+                      p: 1.5,
+                      borderRadius: 1.5,
+                      border: '2px solid',
+                      borderColor: selected
+                        ? theme.palette[option.accent].main
+                        : theme.palette.divider,
+                      bgcolor: selected
+                        ? `${theme.palette[option.accent].main}14`
+                        : theme.palette.background.paper,
+                      transition: 'border-color 0.15s, background-color 0.15s',
+                    })}
+                  >
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                        mb: 0.75,
+                      }}
+                    >
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
+                        {t(option.titleKey)}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        color={selected ? option.accent : 'default'}
+                        variant={selected ? 'filled' : 'outlined'}
+                        label={t(option.badgeKey)}
+                        sx={{ fontWeight: 700, height: 22 }}
+                      />
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        display: 'block',
+                        px: 1,
+                        py: 0.5,
+                        mb: 0.75,
+                        borderRadius: 1,
+                        bgcolor: 'action.hover',
+                        fontFamily:
+                          'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {t(option.flowKey)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t(option.hintKey)}
+                    </Typography>
+                  </ButtonBase>
+                )
+              })}
+            </Stack>
           </Box>
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -298,7 +408,7 @@ export function BrowserExtensionDialog({
                   )
                 }
                 slotProps={{ htmlInput: { min: 1, max: 65535 } }}
-                sx={{ minWidth: 170 }}
+                sx={{ minWidth: 230 }}
               />
             )}
           </Stack>
