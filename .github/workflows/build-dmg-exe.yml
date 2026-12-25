@@ -174,6 +174,9 @@ jobs:
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           if [ -z "$APPLE_CERTIFICATE" ]; then
             echo "::warning::APPLE_CERTIFICATE is empty; building macOS DMG with ad-hoc signing."
@@ -181,22 +184,74 @@ jobs:
             exit 0
           fi
 
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "RESOLVED_APPLE_ID=$APPLE_ID" >> "$GITHUB_ENV"
+            echo "RESOLVED_APPLE_PASSWORD=$APPLE_PASSWORD" >> "$GITHUB_ENV"
+            echo "RESOLVED_APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
+          elif [ -n "$APPLE_ID$APPLE_PASSWORD$APPLE_TEAM_ID" ]; then
+            echo "::warning::Incomplete macOS notarization secrets (APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID); skipping notarization."
+          fi
+
           TMPDIR_CERT="$(mktemp -d)"
           KEYCHAIN_PW="$(openssl rand -hex 24)"
           trap 'rm -rf "$TMPDIR_CERT"' EXIT
 
+          security create-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
+          security unlock-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
+
+          has_codesign_identity() {
+            local output
+            output="$(security find-identity -p codesigning "$TMPDIR_CERT/verify.keychain" 2>&1 || true)"
+            ! printf '%s' "$output" | grep -q '0 identities found'
+          }
+
+          import_pkcs12() {
+            local p12_path="$1"
+            security import "$p12_path" -k "$TMPDIR_CERT/verify.keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1 \
+              && has_codesign_identity
+          }
+
+          if printf '%s' "$APPLE_CERTIFICATE" | grep -q -- '-----BEGIN '; then
+            printf '%s\n' "$APPLE_CERTIFICATE" > "$TMPDIR_CERT/bundle.pem"
+            if openssl pkcs12 -export -legacy -in "$TMPDIR_CERT/bundle.pem" -passout env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/legacy.p12" >/dev/null 2>&1 \
+              && import_pkcs12 "$TMPDIR_CERT/legacy.p12"; then
+              LEGACY_B64="$(base64 < "$TMPDIR_CERT/legacy.p12" | tr -d '[:space:]')"
+              echo "::add-mask::$LEGACY_B64"
+              echo "RESOLVED_APPLE_CERTIFICATE=$LEGACY_B64" >> "$GITHUB_ENV"
+              echo "use_signing=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Converted PEM APPLE_CERTIFICATE into legacy PKCS#12 format for macOS keychain import."
+              exit 0
+            fi
+            echo "::warning::PEM APPLE_CERTIFICATE failed conversion or lacked a valid code-signing identity; falling back to ad-hoc signing."
+            echo "use_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           # Strip accidental whitespace/newlines introduced when copying into GitHub Secrets.
           CLEAN_B64="$(printf '%s' "$APPLE_CERTIFICATE" | tr -d '[:space:]')"
-          if ! printf '%s' "$CLEAN_B64" | base64 --decode > "$TMPDIR_CERT/cert.p12" 2>/dev/null; then
+          if ! printf '%s' "$CLEAN_B64" | base64 --decode > "$TMPDIR_CERT/cert.bin" 2>/dev/null; then
             echo "::warning::APPLE_CERTIFICATE could not be Base64-decoded; building macOS DMG with ad-hoc signing."
             echo "use_signing=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          security create-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
-          security unlock-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
+          if grep -q -- '-----BEGIN ' "$TMPDIR_CERT/cert.bin" 2>/dev/null; then
+            cp "$TMPDIR_CERT/cert.bin" "$TMPDIR_CERT/bundle.pem"
+            if openssl pkcs12 -export -legacy -in "$TMPDIR_CERT/bundle.pem" -passout env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/legacy.p12" >/dev/null 2>&1 \
+              && import_pkcs12 "$TMPDIR_CERT/legacy.p12"; then
+              LEGACY_B64="$(base64 < "$TMPDIR_CERT/legacy.p12" | tr -d '[:space:]')"
+              echo "::add-mask::$LEGACY_B64"
+              echo "RESOLVED_APPLE_CERTIFICATE=$LEGACY_B64" >> "$GITHUB_ENV"
+              echo "use_signing=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Converted Base64 PEM APPLE_CERTIFICATE into legacy PKCS#12 format for macOS keychain import."
+              exit 0
+            fi
+            echo "::warning::Base64 PEM APPLE_CERTIFICATE failed conversion or lacked a valid code-signing identity; falling back to ad-hoc signing."
+            echo "use_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
-          if security import "$TMPDIR_CERT/cert.p12" -k "$TMPDIR_CERT/verify.keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+          if import_pkcs12 "$TMPDIR_CERT/cert.bin"; then
             echo "::add-mask::$CLEAN_B64"
             echo "RESOLVED_APPLE_CERTIFICATE=$CLEAN_B64" >> "$GITHUB_ENV"
             echo "use_signing=true" >> "$GITHUB_OUTPUT"
@@ -205,9 +260,9 @@ jobs:
           fi
 
           # Attempt OpenSSL 3 -> legacy PKCS#12 re-wrap when macOS security cannot decode modern PBE ciphers.
-          if openssl pkcs12 -in "$TMPDIR_CERT/cert.p12" -nodes -passin env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/bundle.pem" >/dev/null 2>&1 \
+          if openssl pkcs12 -in "$TMPDIR_CERT/cert.bin" -nodes -passin env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/bundle.pem" >/dev/null 2>&1 \
             && openssl pkcs12 -export -legacy -in "$TMPDIR_CERT/bundle.pem" -passout env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/legacy.p12" >/dev/null 2>&1 \
-            && security import "$TMPDIR_CERT/legacy.p12" -k "$TMPDIR_CERT/verify.keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            && import_pkcs12 "$TMPDIR_CERT/legacy.p12"; then
             LEGACY_B64="$(base64 < "$TMPDIR_CERT/legacy.p12" | tr -d '[:space:]')"
             echo "::add-mask::$LEGACY_B64"
             echo "RESOLVED_APPLE_CERTIFICATE=$LEGACY_B64" >> "$GITHUB_ENV"
@@ -216,7 +271,7 @@ jobs:
             exit 0
           fi
 
-          echo "::warning::macOS keychain could not decode APPLE_CERTIFICATE (invalid PKCS#12/PEM data or mismatched APPLE_CERTIFICATE_PASSWORD); falling back to ad-hoc signing."
+          echo "::warning::macOS keychain could not decode APPLE_CERTIFICATE or find a code-signing private key; falling back to ad-hoc signing."
           echo "use_signing=false" >> "$GITHUB_OUTPUT"
 
       - name: Write Tauri build override config
@@ -254,9 +309,9 @@ jobs:
           APPLE_CERTIFICATE: ${{ env.RESOLVED_APPLE_CERTIFICATE || secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ env.RESOLVED_APPLE_ID }}
+          APPLE_PASSWORD: ${{ env.RESOLVED_APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ env.RESOLVED_APPLE_TEAM_ID }}
         with:
           tauriScript: pnpm tauri
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config tauri.ci.override.json
