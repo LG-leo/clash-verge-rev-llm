@@ -167,45 +167,108 @@ jobs:
           fi
           node scripts/build/prebuild.mjs ${{ matrix.target }}
 
+      - name: Validate macOS signing certificate
+        id: macos_signing
+        if: matrix.bundle == 'dmg'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "::warning::APPLE_CERTIFICATE is empty; building macOS DMG with ad-hoc signing."
+            echo "use_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          TMPDIR_CERT="$(mktemp -d)"
+          KEYCHAIN_PW="$(openssl rand -hex 24)"
+          trap 'rm -rf "$TMPDIR_CERT"' EXIT
+
+          # Strip accidental whitespace/newlines introduced when copying into GitHub Secrets.
+          CLEAN_B64="$(printf '%s' "$APPLE_CERTIFICATE" | tr -d '[:space:]')"
+          if ! printf '%s' "$CLEAN_B64" | base64 --decode > "$TMPDIR_CERT/cert.p12" 2>/dev/null; then
+            echo "::warning::APPLE_CERTIFICATE could not be Base64-decoded; building macOS DMG with ad-hoc signing."
+            echo "use_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          security create-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
+          security unlock-keychain -p "$KEYCHAIN_PW" "$TMPDIR_CERT/verify.keychain"
+
+          if security import "$TMPDIR_CERT/cert.p12" -k "$TMPDIR_CERT/verify.keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            echo "::add-mask::$CLEAN_B64"
+            echo "RESOLVED_APPLE_CERTIFICATE=$CLEAN_B64" >> "$GITHUB_ENV"
+            echo "use_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Validated APPLE_CERTIFICATE against temporary keychain."
+            exit 0
+          fi
+
+          # Attempt OpenSSL 3 -> legacy PKCS#12 re-wrap when macOS security cannot decode modern PBE ciphers.
+          if openssl pkcs12 -in "$TMPDIR_CERT/cert.p12" -nodes -passin env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/bundle.pem" >/dev/null 2>&1 \
+            && openssl pkcs12 -export -legacy -in "$TMPDIR_CERT/bundle.pem" -passout env:APPLE_CERTIFICATE_PASSWORD -out "$TMPDIR_CERT/legacy.p12" >/dev/null 2>&1 \
+            && security import "$TMPDIR_CERT/legacy.p12" -k "$TMPDIR_CERT/verify.keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            LEGACY_B64="$(base64 < "$TMPDIR_CERT/legacy.p12" | tr -d '[:space:]')"
+            echo "::add-mask::$LEGACY_B64"
+            echo "RESOLVED_APPLE_CERTIFICATE=$LEGACY_B64" >> "$GITHUB_ENV"
+            echo "use_signing=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Re-wrapped APPLE_CERTIFICATE into legacy PKCS#12 format for macOS keychain import."
+            exit 0
+          fi
+
+          echo "::warning::macOS keychain could not decode APPLE_CERTIFICATE (invalid PKCS#12/PEM data or mismatched APPLE_CERTIFICATE_PASSWORD); falling back to ad-hoc signing."
+          echo "use_signing=false" >> "$GITHUB_OUTPUT"
+
       - name: Write Tauri build override config
         shell: bash
         env:
           HAS_UPDATER_KEY: ${{ secrets.TAURI_PRIVATE_KEY != '' }}
+          MACOS_UNSIGNED: ${{ matrix.bundle == 'dmg' && steps.macos_signing.outputs.use_signing != 'true' }}
         run: |
-          if [ "$HAS_UPDATER_KEY" = "true" ]; then
-            cat > tauri.ci.override.json << 'EOF'
-          {
-            "build": {
-              "beforeBuildCommand": "pnpm exec vite build"
+          node -e '
+            const fs = require("node:fs");
+            const cfg = {
+              build: { beforeBuildCommand: "pnpm exec vite build" },
+            };
+            const bundle = {};
+            if (process.env.HAS_UPDATER_KEY !== "true") {
+              bundle.createUpdaterArtifacts = false;
             }
-          }
-          EOF
-          else
-            cat > tauri.ci.override.json << 'EOF'
-          {
-            "bundle": {
-              "createUpdaterArtifacts": false
-            },
-            "build": {
-              "beforeBuildCommand": "pnpm exec vite build"
+            if (process.env.MACOS_UNSIGNED === "true") {
+              bundle.macOS = { signingIdentity: "-" };
             }
-          }
-          EOF
-          fi
+            if (Object.keys(bundle).length > 0) {
+              cfg.bundle = bundle;
+            }
+            fs.writeFileSync("tauri.ci.override.json", JSON.stringify(cfg, null, 2) + "\n");
+          '
 
       - name: Tauri build
+        if: matrix.bundle != 'dmg' || steps.macos_signing.outputs.use_signing == 'true'
         uses: tauri-apps/tauri-action@v1
         env:
           NODE_OPTIONS: '--max_old_space_size=4096'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE: ${{ env.RESOLVED_APPLE_CERTIFICATE || secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tauriScript: pnpm tauri
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config tauri.ci.override.json
+
+      - name: Tauri build (macOS ad-hoc fallback)
+        if: matrix.bundle == 'dmg' && steps.macos_signing.outputs.use_signing != 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          NODE_OPTIONS: '--max_old_space_size=4096'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
         with:
           tauriScript: pnpm tauri
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config tauri.ci.override.json
