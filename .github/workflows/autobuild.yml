@@ -49,7 +49,7 @@ jobs:
           {
             echo "BUILDTIME=$(TZ=Asia/Shanghai date)"
             echo "VERSION=$VERSION"
-            echo "DOWNLOAD_URL=https://github.com/clash-verge-rev/clash-verge-rev/releases/download/autobuild"
+            echo "DOWNLOAD_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG_NAME"
           } >> "$GITHUB_ENV"
         shell: bash
 
@@ -492,7 +492,7 @@ jobs:
         run: |
           {
             echo "VERSION=$VERSION"
-            echo "DOWNLOAD_URL=https://github.com/clash-verge-rev/clash-verge-rev/releases/download/autobuild"
+            echo "DOWNLOAD_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG_NAME"
             echo "BUILDTIME=$(TZ=Asia/Shanghai date)"
           } >> "$GITHUB_ENV"
 

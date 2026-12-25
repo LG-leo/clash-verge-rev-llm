@@ -5,6 +5,7 @@ use crate::config::{
 use clash_verge_profile::ProxyChain;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::HashMap;
+use tristr::alias::String;
 
 pub(crate) const PREFIX: &str = "🔗\u{2009}";
 
