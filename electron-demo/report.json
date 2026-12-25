@@ -1,0 +1,271 @@
+{
+  "generatedAt": "2026-12-25T01:27:55.036Z",
+  "scope": "standalone-electron-demo-verification",
+  "overallStatus": "pass",
+  "summary": {
+    "totalChecks": 11,
+    "passedChecks": 11,
+    "failedChecks": 0,
+    "tauriCommandsTotal": 94,
+    "tauriEventsTotal": 11,
+    "tauriChannelCommands": [
+      "getSystemInfo",
+      "cancelUpdateDownload",
+      "cancelClashCoreDownload"
+    ],
+    "electronAllowlistCount": 9,
+    "electronEventCount": 11,
+    "webShimTauriCases": 70,
+    "webShimMihomoCases": 22,
+    "webShimMissingCommandsCount": 24,
+    "rustCratesCount": 17,
+    "tauriImportsOutsideServicesCount": 17,
+    "mihomoImportsOutsideServicesCount": 21
+  },
+  "checks": [
+    {
+      "id": "sec-context-isolation",
+      "label": "contextIsolation 强制开启",
+      "passed": true,
+      "detail": "防止渲染进程与 preload 上下文共享全局对象。"
+    },
+    {
+      "id": "sec-node-integration",
+      "label": "nodeIntegration 强制关闭",
+      "passed": true,
+      "detail": "禁止渲染进程直接访问 Node.js API 与文件系统。"
+    },
+    {
+      "id": "sec-sandbox",
+      "label": "Chromium Sandbox 强制开启",
+      "passed": true,
+      "detail": "收窄 preload 与渲染进程操作系统权限面。"
+    },
+    {
+      "id": "sec-no-raw-ipcrenderer",
+      "label": "preload 不暴露裸 ipcRenderer",
+      "passed": true,
+      "detail": "仅通过白名单 invoke / subscribe / openStream 暴露受控能力。"
+    },
+    {
+      "id": "sec-origin-check",
+      "label": "主进程 IPC 校验 sender origin",
+      "passed": true,
+      "detail": "拒绝来自非受信页面的 IPC 调用与流订阅请求。"
+    },
+    {
+      "id": "sec-allowlist-gate",
+      "label": "主进程与 preload 双端命令白名单",
+      "passed": true,
+      "detail": "阻断未授权或未知命令进入主进程路由。"
+    },
+    {
+      "id": "sec-csp",
+      "label": "主进程响应头注入 CSP",
+      "passed": true,
+      "detail": "限制脚本与外部连接来源，降低 XSS 风险。"
+    },
+    {
+      "id": "sec-isolated-deps",
+      "label": "根 package.json 未混入 electron 依赖",
+      "passed": true,
+      "detail": "保持验证 demo 与主工程依赖树完全解耦。"
+    },
+    {
+      "id": "contract-events-parity",
+      "label": "VergeEventPayloads 事件全量对齐",
+      "passed": true,
+      "detail": "11 / 11 个后端事件已在 Electron 契约中对齐。"
+    },
+    {
+      "id": "contract-allowlist-valid",
+      "label": "Electron demo 白名单命令存在于 bindings.ts",
+      "passed": true,
+      "detail": "8 个核心命令与 Tauri Specta 契约一一对应（另含 1 个 demo 元数据命令）。"
+    },
+    {
+      "id": "contract-channel-tracked",
+      "label": "Channel<T> 流式命令已识别并映射",
+      "passed": true,
+      "detail": "已识别 3 个流式命令：getSystemInfo, cancelUpdateDownload, cancelClashCoreDownload。"
+    }
+  ],
+  "webShimMissingCommands": [
+    "export_diagnostic_info",
+    "open_app_dir",
+    "open_logs_dir",
+    "open_core_dir",
+    "restart_app",
+    "cancel_update_download",
+    "restart_core",
+    "cancel_clash_core_download",
+    "entry_lightweight_mode",
+    "uninstall_service",
+    "continue_with_sidecar",
+    "sync_runtime_providers",
+    "invoke_uwp_tool",
+    "copy_clash_env",
+    "save_dns_config",
+    "apply_dns_config",
+    "open_devtools",
+    "exit_app",
+    "restore_local_backup",
+    "import_local_backup",
+    "export_local_backup",
+    "create_webdav_backup",
+    "delete_webdav_backup",
+    "restore_webdav_backup"
+  ],
+  "coupling": {
+    "tauriOutsideServices": [
+      "src/components/home/ip-info-card.tsx",
+      "src/components/profile/editor-viewer.tsx",
+      "src/components/setting/mods/backup-history-viewer.tsx",
+      "src/components/setting/mods/backup-viewer.tsx",
+      "src/components/setting/mods/layout-viewer.tsx",
+      "src/components/setting/mods/network-interface-viewer.tsx",
+      "src/components/setting/mods/update-viewer.tsx",
+      "src/components/setting/setting-verge-basic.tsx",
+      "src/hooks/use-icon-cache.ts",
+      "src/hooks/use-visibility.ts",
+      "src/pages/_layout/hooks/use-custom-theme.ts",
+      "src/pages/_layout/hooks/use-pending-failures.ts",
+      "src/pages/profiles.tsx",
+      "src/pages/unlock.tsx",
+      "src/providers/window/window-context.ts",
+      "src/providers/window/window-provider.tsx",
+      "src/utils/open-external-url.ts"
+    ],
+    "mihomoOutsideServices": [
+      "src/components/connection/connection-detail.tsx",
+      "src/components/connection/connection-row-item.tsx",
+      "src/components/layout/traffic-graph.tsx",
+      "src/components/proxy/provider-button.tsx",
+      "src/components/rule/provider-button.tsx",
+      "src/components/rule/rule-item.tsx",
+      "src/components/setting/mods/clash-core-viewer.tsx",
+      "src/components/setting/setting-clash.tsx",
+      "src/hooks/use-clash-mode-controller.ts",
+      "src/hooks/use-clash.ts",
+      "src/hooks/use-connection-data.ts",
+      "src/hooks/use-log-data.ts",
+      "src/hooks/use-memory-data.ts",
+      "src/hooks/use-mihomo-ws-subscription.ts",
+      "src/hooks/use-system-proxy-state.ts",
+      "src/hooks/use-traffic-data.ts",
+      "src/hooks/use-traffic-monitor.ts",
+      "src/main.tsx",
+      "src/pages/connections.tsx",
+      "src/providers/app-data-context.ts",
+      "src/providers/app-data-provider.tsx"
+    ]
+  },
+  "rustCrates": [
+    "clash-verge-backup-archive",
+    "clash-verge-config-render",
+    "clash-verge-dns-policy",
+    "clash-verge-draft",
+    "clash-verge-i18n",
+    "clash-verge-limiter",
+    "clash-verge-logging",
+    "clash-verge-media-unlock",
+    "clash-verge-network",
+    "clash-verge-profile",
+    "clash-verge-profile-script",
+    "clash-verge-proxy-view",
+    "clash-verge-runtime-bundle",
+    "clash-verge-signal",
+    "clash-verge-subscription",
+    "clash-verge-task",
+    "tauri-plugin-clash-verge-sysinfo"
+  ],
+  "electronAllowlistCommands": [
+    "get_runtime_state",
+    "get_verge_config",
+    "patch_verge_config",
+    "get_profiles",
+    "get_proxy_view",
+    "switch_proxy_node",
+    "get_clash_info",
+    "test_delay",
+    "get_electron_demo_meta"
+  ],
+  "electronEventChannels": [
+    "verge://refresh-clash-config",
+    "verge://refresh-verge-config",
+    "verge://refresh-profiles",
+    "verge://refresh-proxy-config",
+    "verge://notice-message",
+    "profile-changed",
+    "verge://timer-updated",
+    "profile-update-started",
+    "profile-update-completed",
+    "verge://run-state-changed",
+    "verge://pending-failures-changed"
+  ],
+  "matrix": [
+    {
+      "id": "ipc-contract",
+      "dimension": "IPC 契约与类型安全",
+      "tauri": "tauri-specta 自动生成 bindings.ts（94 命令 / 11 事件 / 3 Channel）",
+      "electron": "contextBridge + ipcMain.handle + 显式 allowlist 与共享 schema",
+      "status": "compatible",
+      "risk": "medium",
+      "note": "需在 Electron 侧自建命令白名单与契约校验器，防止裸 ipcRenderer 泄漏。"
+    },
+    {
+      "id": "streaming",
+      "dimension": "流式通道 (Channel / WS)",
+      "tauri": "原生 Channel<T> 支撑下载进度与解锁检测流",
+      "electron": "MessagePort / ipcRenderer 流事件包装，需自行维护背压与释放",
+      "status": "adapted",
+      "risk": "medium",
+      "note": "install_update、download_clash_core、check_media_unlock 均依赖 Channel 流。"
+    },
+    {
+      "id": "transport-boundary",
+      "dimension": "前端传输层解耦",
+      "tauri": "部分页面与 hooks 直接引入 @tauri-apps/* 与 tauri-plugin-mihomo-api",
+      "electron": "需统一收敛至 services 层 adapter，才能零改动切换运行时",
+      "status": "gap",
+      "risk": "high",
+      "note": "实际迁移工作量主要集中在收敛 services/ 之外的直接导入。"
+    },
+    {
+      "id": "sidecar-core",
+      "dimension": "Mihomo 内核与系统权限",
+      "tauri": "Rust src-tauri 管理 Sidecar/Service/TUN 提权与 17 个领域 crate",
+      "electron": "主进程 spawn Sidecar，或保留 Rust Helper Service 通过本机 IPC 通信",
+      "status": "gap",
+      "risk": "high",
+      "note": "若完全重写 Rust 领域层成本极高；更务实的是保留核心服务仅验证 UI 宿主。"
+    },
+    {
+      "id": "dsh-runtime",
+      "dimension": "DeepSeek Harness 扩展宿主",
+      "tauri": "需跨进程拉起 Node/MCP 工具进程并处理多平台 stdio",
+      "electron": "主进程原生拥有 Node.js 运行时，MCP / Harness Hook 集成链路更短",
+      "status": "advantage",
+      "risk": "low",
+      "note": "Electron 在本地 Node 子进程、stdio 桥接与插件调试体验上具有天然优势。"
+    },
+    {
+      "id": "footprint",
+      "dimension": "包体积与常驻内存",
+      "tauri": "复用系统 WebView，安装包小、空载内存低",
+      "electron": "内置 Chromium，包体积与双进程内存基线显著上升",
+      "status": "tradeoff",
+      "risk": "medium",
+      "note": "常驻托盘类代理工具对后台内存与冷启动敏感，需纳入实测基准。"
+    },
+    {
+      "id": "security",
+      "dimension": "渲染进程安全隔离",
+      "tauri": "Capability ACL 精细控制每个窗口的命令与文件权限",
+      "electron": "强制 contextIsolation + sandbox + nodeIntegration:false + sender 校验",
+      "status": "verified",
+      "risk": "low",
+      "note": "已在本 demo 的 main/preload 中通过静态安全不变量校验。"
+    }
+  ]
+}

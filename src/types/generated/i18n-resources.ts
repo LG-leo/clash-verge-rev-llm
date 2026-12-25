@@ -318,6 +318,10 @@ export interface TranslationResources {
             subtitle: string
             title: string
           }
+          electronDemoPage: {
+            subtitle: string
+            title: string
+          }
           menu: {
             collapseNavBar: string
             expandNavBar: string

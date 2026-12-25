@@ -9,6 +9,7 @@ export const AI_ROUTES = {
   chatPrefix: '/ai/chat',
   settings: '/ai/settings',
   dshExtension: '/ai/dsh-extension',
+  electronDemo: '/ai/electron-demo',
 } as const
 
 export const buildAiChatPath = (chatId: string): string =>

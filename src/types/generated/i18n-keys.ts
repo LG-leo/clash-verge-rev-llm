@@ -244,6 +244,8 @@ export const translationKeys = [
   'layout.components.navigation.dshExtensionPage.removePlugin',
   'layout.components.navigation.dshExtensionPage.specTitle',
   'layout.components.navigation.dshExtensionPage.specDescription',
+  'layout.components.navigation.electronDemoPage.title',
+  'layout.components.navigation.electronDemoPage.subtitle',
   'layout.components.navigation.appSettingsPage.title',
   'layout.components.serviceMigration.locationRefusedMessage',
   'layout.components.serviceMigration.notAutoStartedMessage',

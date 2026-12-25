@@ -112,6 +112,10 @@
         "specTitle": "Community Plugin Manifest Spec",
         "specDescription": "Community plugins connect to the DeepSeek Harness runtime via standard manifests (dsh-plugin.json / .dsh/plugins.json). This portal stores local connection entries and toggle states; keep API secrets in runtime environment variables."
       },
+      "electronDemoPage": {
+        "title": "Electron Demo",
+        "subtitle": "Standalone verification · Tauri 2 vs Electron host boundaries"
+      },
       "appSettingsPage": {
         "title": "Settings"
       }

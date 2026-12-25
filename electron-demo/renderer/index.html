@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CVR Electron Architecture Verification Demo</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        background: #f5f6f8;
+        color: #1f2329;
+        padding: 24px;
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px 20px;
+        margin-bottom: 16px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      button {
+        border: 1px solid #d1d5db;
+        background: #ffffff;
+        color: #1f2329;
+        border-radius: 6px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      button:hover {
+        background: #f3f4f6;
+      }
+      pre {
+        margin: 12px 0 0;
+        padding: 12px;
+        border-radius: 8px;
+        background: #111827;
+        color: #f9fafb;
+        font-size: 12px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>CVR Electron Architecture Verification Demo</h1>
+      <p id="bridge-status">Checking preload bridge…</p>
+      <div class="actions">
+        <button id="btn-runtime" type="button">Invoke get_runtime_state</button>
+        <button id="btn-meta" type="button">Invoke get_electron_demo_meta</button>
+        <button id="btn-blocked" type="button">Test Blocked Command</button>
+        <button id="btn-stream" type="button">Open Stream Probe</button>
+      </div>
+      <pre id="output">Ready.</pre>
+    </div>
+    <script type="module" src="./index.mjs"></script>
+  </body>
+</html>

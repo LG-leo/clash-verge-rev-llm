@@ -1,0 +1,13 @@
+{
+  "name": "cvr-electron-architecture-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Electron architecture verification demo for Clash Verge Rev / Deepseek-harness-CVR",
+  "main": "main/index.mjs",
+  "scripts": {
+    "verify": "node verify.mjs",
+    "test": "node --test verify.test.mjs",
+    "start": "electron ."
+  }
+}

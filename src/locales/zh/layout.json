@@ -112,6 +112,10 @@
         "specTitle": "社区插件清单对接规范",
         "specDescription": "社区插件通过标准清单（dsh-plugin.json / .dsh/plugins.json）对接 DeepSeek Harness 运行时。当前界面用于在本地登记、启停与调试对接入口；密钥类凭据请在运行环境变量中配置。"
       },
+      "electronDemoPage": {
+        "title": "Electron 验证",
+        "subtitle": "独立架构验证 · 对比 Tauri 2 与 Electron 宿主边界"
+      },
       "appSettingsPage": {
         "title": "设置"
       }

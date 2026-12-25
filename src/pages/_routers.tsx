@@ -9,6 +9,7 @@ import AiPage from './ai'
 import AiSettingsPage from './ai-settings'
 import AppSettingsPage from './app-settings'
 import DshExtensionPage from './dsh-extension'
+import ElectronDemoPage from './electron-demo'
 
 export const router = createBrowserRouter([
   {
@@ -37,6 +38,10 @@ export const router = createBrowserRouter([
       {
         path: AI_ROUTES.dshExtension,
         Component: DshExtensionPage,
+      },
+      {
+        path: AI_ROUTES.electronDemo,
+        Component: ElectronDemoPage,
       },
       {
         path: PRIMARY_ROUTES.settings,

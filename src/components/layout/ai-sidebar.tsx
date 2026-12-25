@@ -3,6 +3,7 @@ import {
   ChatBubbleOutlineRounded,
   CloseRounded,
   ExtensionOutlined,
+  ScienceOutlined,
   TuneOutlined,
 } from '@mui/icons-material'
 import {
@@ -38,7 +39,8 @@ export const AiSidebar = () => {
 
   const isSettingsActive = location.pathname === AI_ROUTES.settings
   const isDshActive = location.pathname === AI_ROUTES.dshExtension
-  const isChatRoute = !isSettingsActive && !isDshActive
+  const isElectronDemoActive = location.pathname === AI_ROUTES.electronDemo
+  const isChatRoute = !isSettingsActive && !isDshActive && !isElectronDemoActive
   const routeChatId = extractChatIdFromPath(location.pathname)
   const activeChatId = isChatRoute
     ? resolveActiveConversationId(conversations, routeChatId)
@@ -326,6 +328,51 @@ export const AiSidebar = () => {
                   sx: {
                     fontSize: '0.875rem',
                     fontWeight: isDshActive ? 600 : 500,
+                    color: 'text.primary',
+                  },
+                },
+              }}
+              sx={{ m: 0 }}
+            />
+          </ListItemButton>
+        </ListItem>
+
+        <ListItem disablePadding sx={{ px: 0.75, py: 0.25 }}>
+          <ListItemButton
+            selected={isElectronDemoActive}
+            onClick={() => handleNavigate(AI_ROUTES.electronDemo)}
+            sx={({ palette: { mode, primary } }) => ({
+              minHeight: 34,
+              py: 0.5,
+              px: 1,
+              borderRadius: 1.5,
+              '&.Mui-selected': {
+                bgcolor: alpha(primary.main, mode === 'light' ? 0.14 : 0.32),
+              },
+              '&.Mui-selected:hover': {
+                bgcolor: alpha(primary.main, mode === 'light' ? 0.18 : 0.36),
+              },
+            })}
+          >
+            <ListItemIcon
+              sx={{
+                minWidth: 24,
+                color: isElectronDemoActive ? 'primary.main' : 'text.secondary',
+              }}
+            >
+              <ScienceOutlined sx={{ fontSize: 16 }} />
+            </ListItemIcon>
+            <ListItemText
+              primary={t(
+                'layout.components.navigation.electronDemoPage.title',
+              )}
+              slotProps={{
+                primary: {
+                  variant: 'body2',
+                  noWrap: true,
+                  sx: {
+                    fontSize: '0.875rem',
+                    fontWeight: isElectronDemoActive ? 600 : 500,
                     color: 'text.primary',
                   },
                 },
